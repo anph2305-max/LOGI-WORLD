@@ -1521,9 +1521,9 @@ export const LogiWorldCanvas: React.FC = () => {
   }
 
   return (
-    <div className={`relative w-full h-full overflow-hidden ${isDarkBg ? 'bg-[#111A22]' : 'bg-[#CBE0E6]'}`}>
+    <div className={`absolute inset-0 w-full h-full min-h-0 overflow-hidden ${isDarkBg ? 'bg-[#111A22]' : 'bg-[#CBE0E6]'}`}>
       {/* Isolated WebGL mount container */}
-      <div ref={mountRef} className="w-full h-full" />
+      <div ref={mountRef} className="absolute inset-0 w-full h-full min-h-0" />
 
       {/* Projected 3D->2D District Headers, Building Labels & Document Markers */}
       <div

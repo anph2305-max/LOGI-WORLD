@@ -266,7 +266,7 @@ export const WorldView: React.FC = () => {
   return (
     <div
       ref={worldContainerRef}
-      className="relative flex-1 w-full h-full min-h-[calc(100vh-3.5rem)] overflow-hidden select-none"
+      className="relative flex-1 min-h-0 w-full h-full overflow-hidden select-none"
     >
       {/* Full-viewport 3D World */}
       <LogiWorldCanvas />

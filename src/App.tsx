@@ -36,7 +36,7 @@ export default function App() {
   }, [language]);
 
   return (
-    <div className="min-h-screen w-full lw-app flex flex-col font-sans selection:bg-[#168A8A]/20">
+    <div className="h-[100dvh] min-h-0 w-full lw-app flex flex-col overflow-hidden font-sans selection:bg-[#168A8A]/20">
       <TopBar />
 
       <main className="flex-1 flex flex-col min-h-0">
