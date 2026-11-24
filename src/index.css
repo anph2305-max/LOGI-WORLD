@@ -1,0 +1,101 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+
+    --bg-app: #F1F3F5;
+    --bg-panel: #FFFFFF;
+    --bg-secondary: #E7EBEF;
+    --text-primary: #17232E;
+    --text-secondary: #5F6D78;
+    --border-subtle: #D9DFE5;
+
+    --navy-deep: #17232E;
+    --slate-ind: #263746;
+    --steel-blue: #526575;
+    --cargo-orange: #E99A43;
+    --logistics-teal: #168A8A;
+    --signal-green: #45A56A;
+    --alert-red: #D9534D;
+  }
+
+  .dark {
+    --bg-app: #111A22;
+    --bg-panel: #1D2A36;
+    --bg-secondary: #263746;
+    --text-primary: #EAF0F4;
+    --text-secondary: #A9B7C2;
+    --border-subtle: #344552;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    font-family: var(--font-sans);
+    background-color: var(--bg-app);
+    color: var(--text-primary);
+  }
+
+  .font-mono,
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Theme-aware semantic helpers */
+.lw-app {
+  background-color: var(--bg-app);
+  color: var(--text-primary);
+}
+
+.lw-panel {
+  background-color: var(--bg-panel);
+  color: var(--text-primary);
+  border-color: var(--border-subtle);
+}
+
+.lw-surface {
+  background-color: var(--bg-secondary);
+  color: var(--text-primary);
+  border-color: var(--border-subtle);
+}
+
+.lw-muted {
+  color: var(--text-secondary);
+}
+
+.lw-border {
+  border-color: var(--border-subtle);
+}
+
+.lw-input {
+  background-color: var(--bg-panel);
+  color: var(--text-primary);
+  border-color: var(--border-subtle);
+}
+
+/* Subtle custom scrollbars for panels */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(82, 101, 117, 0.32);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(82, 101, 117, 0.52);
+}
