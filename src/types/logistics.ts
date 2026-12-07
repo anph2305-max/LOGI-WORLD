@@ -43,6 +43,7 @@ export type VehicleType =
   | 'box_truck'
   | 'delivery_van'
   | 'container_train'
+  | 'freight_train'
   | 'container_ship'
   | 'cargo_aircraft'
   | 'forklift';
@@ -202,7 +203,8 @@ export type VisualizationLayer =
   | 'costAllocation'
   | 'riskTransfer'
   | 'documents'
-  | 'labels';
+  | 'labels'
+  | 'emissions';
 
 export type IncotermLayer =
   | 'cargo'
@@ -211,7 +213,8 @@ export type IncotermLayer =
   | 'operational'
   | 'document'
   | 'information'
-  | 'payment';
+  | 'payment'
+  | 'emissions';
 
 export interface IncotermStageCheckpoint {
   stageName: string;
@@ -254,24 +257,35 @@ export interface IncotermRule {
 export interface KnowledgeNode {
   id: string;
   title: string;
+  titleVi?: string;
   category:
     | 'Port Operations'
     | 'Warehouse & Inventory'
     | 'Transport Modes'
     | 'Customs & Compliance'
     | 'Trade Finance'
-    | 'E-Commerce Fulfillment';
+    | 'E-Commerce Fulfillment'
+    | 'Green Logistics & CBAM';
+  categoryVi?: string;
   relatedBuildingId: BuildingId;
   definition: string;
+  definitionVi?: string;
   explanation: string;
+  explanationVi?: string;
   example: string;
+  exampleVi?: string;
   relatedConcepts: string[];
+  relatedConceptsVi?: string[];
   commonMistakes: string[];
+  commonMistakesVi?: string[];
   quiz: {
     question: string;
+    questionVi?: string;
     options: string[];
+    optionsVi?: string[];
     correctIndex: number;
     explanation: string;
+    explanationVi?: string;
   };
 }
 
@@ -293,10 +307,19 @@ export interface WorkflowStage {
 export interface TradeDocument {
   id: string;
   name: string;
+  nameVi?: string;
   shortCode: string;
-  category: 'Commercial' | 'Transport' | 'Customs & Regulatory' | 'Financial & Insurance';
+  category:
+    | 'Commercial'
+    | 'Transport'
+    | 'Customs & Regulatory'
+    | 'Financial & Insurance'
+    | 'Green Compliance & Customs';
+  categoryVi?: string;
   issuer: string;
+  issuerVi?: string;
   purpose: string;
+  purposeVi?: string;
   keyFields: { label: string; sampleValue: string; editable?: boolean; hint?: string }[];
   relatedProcesses: string[];
 }

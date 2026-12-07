@@ -23,6 +23,7 @@ import {
 } from './cameraConfig';
 import { createWorldMaterials } from './materials';
 import { createVehicleMesh } from './vehicleMeshes';
+import { getSegmentCarbonIntensity } from '../data/greenLogisticsData';
 
 // Pre-allocated math helpers at module scope (zero GC in render loop)
 const _vA = new THREE.Vector3();
@@ -110,6 +111,7 @@ export const LogiWorldCanvas: React.FC = () => {
   });
   const shipmentMarkerRef = useRef<HTMLButtonElement | null>(null);
   const [contextLost, setContextLost] = useState(false);
+  const [webglError, setWebglError] = useState<string | null>(null);
 
   const selectedBuildingId = useLogiStore((s) => s.selectedBuildingId);
   const selectedDistrict = useLogiStore((s) => s.selectedDistrict);
@@ -134,8 +136,12 @@ export const LogiWorldCanvas: React.FC = () => {
     const container = mountRef.current;
     if (!container) return;
     const mountEl = container;
+    let cleanup: (() => void) | undefined;
 
-    // 1. Software WebGL detection
+    try {
+      setWebglError(null);
+
+      // 1. Software WebGL detection
     const isSoftwareGl = (() => {
       const probe = document.createElement('canvas').getContext('webgl2');
       if (!probe) return true;
@@ -656,6 +662,7 @@ export const LogiWorldCanvas: React.FC = () => {
       box_truck: createVehicleMesh('box_truck', mats),
       delivery_van: createVehicleMesh('delivery_van', mats),
       container_train: createVehicleMesh('container_train', mats),
+      freight_train: createVehicleMesh('container_train', mats),
       container_ship: createVehicleMesh('container_ship', mats),
       cargo_aircraft: createVehicleMesh('cargo_aircraft', mats),
       forklift: createVehicleMesh('forklift', mats),
@@ -739,11 +746,14 @@ export const LogiWorldCanvas: React.FC = () => {
     function rebuildRouteVisuals() {
       const st = useLogiStore.getState();
       const ship = st.shipments.find((s) => s.id === st.activeShipmentId);
-      const showFlow = st.activeLayers.cargoFlow || st.activeLayers.costAllocation;
+      const showFlow =
+        st.activeLayers.cargoFlow ||
+        st.activeLayers.costAllocation ||
+        st.activeLayers.emissions;
       const segIdx = ship ? ship.currentSegmentIndex : 0;
       const dir = ship?.direction ?? 'export';
       const sig = ship
-        ? `${ship.id}:${dir}:${ship.incoterm}:${ship.status}:${segIdx}:${ship.routeNodes.join(',')}:${showFlow}:${st.activeLayers.costAllocation}`
+        ? `${ship.id}:${dir}:${ship.incoterm}:${ship.status}:${segIdx}:${ship.routeNodes.join(',')}:${showFlow}:${st.activeLayers.costAllocation}:${st.activeLayers.emissions}:${st.greenMode}`
         : 'none';
 
       if (sig === lastRouteSig) return;
@@ -788,7 +798,11 @@ export const LogiWorldCanvas: React.FC = () => {
 
         let color = '#77B8BE';
         let opacity = 0.45;
-        if (st.activeLayers.costAllocation) {
+        if (st.activeLayers.emissions) {
+          const carbon = getSegmentCarbonIntensity(seg, st.greenMode);
+          color = carbon.hex;
+          opacity = isCurrent ? 0.98 : isDone ? 0.88 : 0.72;
+        } else if (st.activeLayers.costAllocation) {
           color = segRatio < costRatio ? '#4B8DA6' : '#E8B46A';
           opacity = isCurrent ? 0.98 : isDone ? 0.85 : 0.65;
         } else if (isCurrent) {
@@ -998,6 +1012,9 @@ export const LogiWorldCanvas: React.FC = () => {
       frameId = window.setTimeout(poll, 5);
     }
 
+    const placedDocXs = new Float32Array(24);
+    const placedDocYs = new Float32Array(24);
+
     function tick() {
       if (disposed) return;
       const delta = Math.min(clock.getDelta(), 0.1);
@@ -1160,10 +1177,15 @@ export const LogiWorldCanvas: React.FC = () => {
         o.visible = false;
       });
 
+      let activeFromDocKey = '';
+      let activeToDocKey = '';
+
       if (ship && cachedSegments.length > 0) {
         const segIdx = Math.min(ship.currentSegmentIndex, cachedSegments.length - 1);
         const seg = cachedSegments[segIdx];
-        const activeVeh = activeVehicles[seg.vehicle];
+        activeFromDocKey = `${seg.fromDistrict ?? 'export'}:${seg.from}`;
+        activeToDocKey = `${seg.toDistrict ?? 'export'}:${seg.to}`;
+        const activeVeh = activeVehicles[seg.vehicle] ?? activeVehicles.container_truck;
         const isJumpOrReset =
           ship.id !== prevTrackedShipId ||
           segIdx !== prevTrackedSegIdx ||
@@ -1349,6 +1371,8 @@ export const LogiWorldCanvas: React.FC = () => {
       const isZoomedIn = camDistance < 62;
       const searchLower = st.worldSearchQuery.trim().toLowerCase();
 
+      let placedDocCount = 0;
+
       for (const dist of districts) {
         const [ox, oy, oz] = dist.offset;
         const distEl = districtLabelRefs.current[dist.side];
@@ -1371,9 +1395,9 @@ export const LogiWorldCanvas: React.FC = () => {
         WORLD_BUILDINGS.forEach((b) => {
           const key = `${dist.side}:${b.id}`;
           const el = labelRefs.current[key];
+          const isSelected = st.selectedBuildingId === b.id && st.selectedDistrict === dist.side;
+          const isHovered = st.hoveredBuildingId === b.id && st.hoveredDistrict === dist.side;
           if (el) {
-            const isSelected = st.selectedBuildingId === b.id && st.selectedDistrict === dist.side;
-            const isHovered = st.hoveredBuildingId === b.id && st.hoveredDistrict === dist.side;
             const isSearched =
               searchLower.length > 0 &&
               (b.name.toLowerCase().includes(searchLower) ||
@@ -1406,29 +1430,76 @@ export const LogiWorldCanvas: React.FC = () => {
               el.style.transform = `translate3d(${sx}px, ${sy}px, 0) translate(-50%, -100%)`;
             }
           }
-
-          const docEl = docMarkerRefs.current[key];
-          if (docEl) {
-            if (!showDocs) {
-              docEl.style.opacity = '0';
-            } else {
-              _proj
-                .set(b.position[0] + ox + 1.4, b.size[1] + oy + 0.5, b.position[2] + oz - 1.2)
-                .project(camera);
-              const sx = ((_proj.x + 1) / 2) * cw;
-              const sy = ((-_proj.y + 1) / 2) * ch;
-              const onScreenDoc =
-                _proj.z >= -1 &&
-                _proj.z <= 1 &&
-                sx > -40 &&
-                sx < cw + 40 &&
-                sy > 20 &&
-                sy < ch - 20;
-              docEl.style.opacity = onScreenDoc ? '1' : '0';
-              docEl.style.transform = `translate3d(${sx}px, ${sy}px, 0) translate(-50%, -50%)`;
-            }
-          }
         });
+      }
+
+      // Project Document Flow badges in two priority passes (active/selected/hovered first) with 2D de-overlap
+      for (let pass = 0; pass < 2; pass++) {
+        for (const dist of districts) {
+          const [ox, oy, oz] = dist.offset;
+          WORLD_BUILDINGS.forEach((b) => {
+            const key = `${dist.side}:${b.id}`;
+            const docEl = docMarkerRefs.current[key];
+            if (!docEl) return;
+
+            const isSelected = st.selectedBuildingId === b.id && st.selectedDistrict === dist.side;
+            const isHovered = st.hoveredBuildingId === b.id && st.hoveredDistrict === dist.side;
+            const isPriorityDoc =
+              key === activeFromDocKey ||
+              key === activeToDocKey ||
+              isSelected ||
+              isHovered;
+
+            if ((pass === 0 && !isPriorityDoc) || (pass === 1 && isPriorityDoc)) {
+              return;
+            }
+
+            if (!showDocs || (!isPriorityDoc && camDistance >= 68)) {
+              docEl.style.opacity = '0';
+              return;
+            }
+
+            _proj
+              .set(b.position[0] + ox + 1.4, b.size[1] + oy + 2.4, b.position[2] + oz - 0.6)
+              .project(camera);
+            const sx = ((_proj.x + 1) / 2) * cw;
+            const sy = ((-_proj.y + 1) / 2) * ch;
+            const onScreenDoc =
+              _proj.z >= -1 &&
+              _proj.z <= 1 &&
+              sx > 32 &&
+              sx < cw - 32 &&
+              sy > 24 &&
+              sy < ch - 36;
+
+            if (!onScreenDoc) {
+              docEl.style.opacity = '0';
+              return;
+            }
+
+            let overlaps = false;
+            for (let p = 0; p < placedDocCount; p++) {
+              if (Math.abs(sx - placedDocXs[p]) < 82 && Math.abs(sy - placedDocYs[p]) < 26) {
+                overlaps = true;
+                break;
+              }
+            }
+
+            if (overlaps) {
+              docEl.style.opacity = '0';
+              return;
+            }
+
+            if (placedDocCount < placedDocXs.length) {
+              placedDocXs[placedDocCount] = sx;
+              placedDocYs[placedDocCount] = sy;
+              placedDocCount++;
+            }
+
+            docEl.style.opacity = '1';
+            docEl.style.transform = `translate3d(${sx}px, ${sy}px, 0) translate(-50%, -50%)`;
+          });
+        }
       }
 
       const shipMarkerEl = shipmentMarkerRef.current;
@@ -1460,7 +1531,7 @@ export const LogiWorldCanvas: React.FC = () => {
     if (isSoftwareGl) afterDraw(tick);
     else frameId = requestAnimationFrame(tick);
 
-    return () => {
+    cleanup = () => {
       disposed = true;
       cancelAnimationFrame(frameId);
       if (resizeRafId) cancelAnimationFrame(resizeRafId);
@@ -1488,6 +1559,15 @@ export const LogiWorldCanvas: React.FC = () => {
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
       }
+    };
+    } catch (err) {
+      setWebglError(
+        err instanceof Error ? err.message : 'Unable to initialize 3D WebGL viewport.'
+      );
+    }
+
+    return () => {
+      cleanup?.();
     };
   }, []);
 
@@ -1611,8 +1691,8 @@ export const LogiWorldCanvas: React.FC = () => {
                     ref={(el) => {
                       docMarkerRefs.current[key] = el;
                     }}
-                    className="absolute top-0 left-0 px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-[#17232E] text-[#E99A43] border border-[#E99A43]/60 shadow-xs whitespace-nowrap"
-                    style={{ opacity: activeLayers.documents ? 1 : 0 }}
+                    className="absolute top-0 left-0 px-1.5 py-0.5 rounded text-[9.5px] font-mono font-semibold bg-[#17232E]/90 text-[#F4B467] border border-[#E99A43]/45 backdrop-blur-xs shadow-xs whitespace-nowrap"
+                    style={{ opacity: 0 }}
                   >
                     {docText}
                   </div>
@@ -1638,17 +1718,30 @@ export const LogiWorldCanvas: React.FC = () => {
         )}
       </div>
 
-      {contextLost && (
+      {(contextLost || webglError) && (
         <div className="absolute inset-0 z-20 flex items-center justify-center bg-[var(--bg-app)]/95 p-6">
-          <div className="max-w-md rounded-xl lw-panel p-6 shadow-sm text-center">
+          <div className="max-w-md rounded-xl lw-panel p-6 shadow-sm text-center space-y-2">
             <h2 className="text-lg font-semibold">
-              {language === 'vi' ? 'Khung hình 3D tạm dừng' : '3D Viewport Paused'}
+              {webglError
+                ? language === 'vi'
+                  ? 'Không thể khởi tạo khung hình 3D WebGL'
+                  : 'Unable to Initialize 3D WebGL View'
+                : language === 'vi'
+                ? 'Khung hình 3D tạm dừng'
+                : '3D Viewport Paused'}
             </h2>
-            <p className="mt-2 text-sm lw-muted">
-              {language === 'vi'
+            <p className="text-sm lw-muted">
+              {webglError
+                ? language === 'vi'
+                  ? 'Trình duyệt hoặc GPU không hỗ trợ ngữ cảnh WebGL 3D. Các module Học viện, Nhiệm vụ, Flow Lab và Nhập vai vẫn hoạt động đầy đủ.'
+                  : 'Your browser or GPU does not currently support WebGL 3D rendering. Academy, Missions, Flow Lab, and Roleplay remain fully available.'
+                : language === 'vi'
                 ? 'Trình duyệt vừa tạm ngắt ngữ cảnh WebGL. Tải lại trang để khôi phục 3D.'
                 : 'WebGL rendering context was interrupted by the browser. Reloading restores 3D operation.'}
             </p>
+            {webglError && (
+              <p className="text-[11px] font-mono lw-muted break-words">{webglError}</p>
+            )}
           </div>
         </div>
       )}

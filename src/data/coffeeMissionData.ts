@@ -393,7 +393,7 @@ export const COFFEE_MISSION_STEPS: CoffeeMissionStep[] = [
     briefEn:
       'The laden container arrived at Customs Gate. Match verified weighbridge VGM against the Declaration and Packing List before CY gate-in.',
     worldFocusBuilding: 'customs',
-    targetSegmentIndex: 3,
+    targetSegmentIndex: 2,
     actionType: 'review',
     confirmLabelVi: 'Thông quan Xuất khẩu & Nộp VGM',
     confirmLabelEn: 'Clear Export Customs & Submit VGM',
@@ -509,7 +509,7 @@ export const COFFEE_MISSION_STEPS: CoffeeMissionStep[] = [
     briefEn:
       'Your Vietnamese coffee shipment has arrived safely in Hamburg with intact seal and dry beans. Complete the mission to calculate your final score!',
     worldFocusBuilding: 'importer',
-    targetSegmentIndex: 7,
+    targetSegmentIndex: 8,
     actionType: 'complete',
     confirmLabelVi: 'Hoàn tất Chiến dịch 01 & Nhận XP',
     confirmLabelEn: 'Complete Mission 01 & Claim XP',

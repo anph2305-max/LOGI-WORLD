@@ -44,13 +44,17 @@ export const AcademyView: React.FC = () => {
 
   const filteredTopics = useMemo(() => {
     const q = knowledgeSearch.trim().toLowerCase();
-    return KNOWLEDGE_NODES.filter(
-      (n) =>
-        !q ||
+    return KNOWLEDGE_NODES.filter((n) => {
+      if (!q) return true;
+      return (
         n.title.toLowerCase().includes(q) ||
+        (n.titleVi?.toLowerCase().includes(q) ?? false) ||
         n.category.toLowerCase().includes(q) ||
-        n.definition.toLowerCase().includes(q)
-    );
+        (n.categoryVi?.toLowerCase().includes(q) ?? false) ||
+        n.definition.toLowerCase().includes(q) ||
+        (n.definitionVi?.toLowerCase().includes(q) ?? false)
+      );
+    });
   }, [knowledgeSearch]);
 
   const activeTopic =
@@ -165,6 +169,8 @@ export const AcademyView: React.FC = () => {
                 {filteredTopics.map((node) => {
                   const isSelected = node.id === activeTopic.id;
                   const done = completedIds.includes(`quiz_${node.id}`);
+                  const nodeCat = isVi && node.categoryVi ? node.categoryVi : node.category;
+                  const nodeTitle = isVi && node.titleVi ? node.titleVi : node.title;
                   return (
                     <button
                       key={node.id}
@@ -176,7 +182,7 @@ export const AcademyView: React.FC = () => {
                       }`}
                     >
                       <div className="flex items-center justify-between text-[11px] font-medium text-[#168A8A] dark:text-[#4AD1D1]">
-                        <span>{node.category}</span>
+                        <span>{nodeCat}</span>
                         {done && (
                           <span className="flex items-center gap-1 text-[#45A56A]">
                             <CheckCircle2 className="w-3 h-3" />
@@ -185,7 +191,7 @@ export const AcademyView: React.FC = () => {
                         )}
                       </div>
                       <div className="text-xs font-semibold text-[var(--text-primary)] mt-0.5 leading-snug">
-                        {node.title}
+                        {nodeTitle}
                       </div>
                     </button>
                   );
@@ -198,14 +204,17 @@ export const AcademyView: React.FC = () => {
               <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-[var(--border-subtle)]">
                 <div>
                   <div className="text-xs font-medium text-[#168A8A] dark:text-[#4AD1D1]">
-                    {activeTopic.category} · {isVi ? 'Công trình liên kết:' : 'Linked Location:'}{' '}
+                    {isVi && activeTopic.categoryVi ? activeTopic.categoryVi : activeTopic.category} ·{' '}
+                    {isVi ? 'Công trình liên kết:' : 'Linked Location:'}{' '}
                     {getBuildingName(
                       activeTopic.relatedBuildingId,
                       language,
                       BUILDING_MAP[activeTopic.relatedBuildingId].name
                     )}
                   </div>
-                  <h2 className="text-xl font-bold mt-1">{activeTopic.title}</h2>
+                  <h2 className="text-xl font-bold mt-1">
+                    {isVi && activeTopic.titleVi ? activeTopic.titleVi : activeTopic.title}
+                  </h2>
                 </div>
                 <button
                   onClick={() => {
@@ -224,26 +233,41 @@ export const AcademyView: React.FC = () => {
                   <h3 className="text-xs font-semibold uppercase tracking-wider lw-muted mb-1">
                     {t.academy.definition}
                   </h3>
-                  <p className="leading-relaxed">{activeTopic.definition}</p>
+                  <p className="leading-relaxed">
+                    {isVi && activeTopic.definitionVi
+                      ? activeTopic.definitionVi
+                      : activeTopic.definition}
+                  </p>
                 </div>
 
                 <div>
                   <h3 className="text-xs font-semibold uppercase tracking-wider lw-muted mb-1">
                     {t.academy.explanation}
                   </h3>
-                  <p className="leading-relaxed lw-muted">{activeTopic.explanation}</p>
+                  <p className="leading-relaxed lw-muted">
+                    {isVi && activeTopic.explanationVi
+                      ? activeTopic.explanationVi
+                      : activeTopic.explanation}
+                  </p>
                 </div>
 
                 <div className="p-4 rounded-lg lw-surface border">
                   <h3 className="text-xs font-semibold mb-1">{t.academy.example}</h3>
-                  <p className="text-xs lw-muted leading-relaxed">{activeTopic.example}</p>
+                  <p className="text-xs lw-muted leading-relaxed">
+                    {isVi && activeTopic.exampleVi
+                      ? activeTopic.exampleVi
+                      : activeTopic.example}
+                  </p>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
                   <div>
                     <h3 className="text-xs font-semibold mb-2">{t.academy.mistakes}</h3>
                     <ul className="space-y-1.5 text-xs lw-muted">
-                      {activeTopic.commonMistakes.map((m) => (
+                      {(isVi && activeTopic.commonMistakesVi
+                        ? activeTopic.commonMistakesVi
+                        : activeTopic.commonMistakes
+                      ).map((m) => (
                         <li key={m}>• {m}</li>
                       ))}
                     </ul>
@@ -253,7 +277,10 @@ export const AcademyView: React.FC = () => {
                       {isVi ? 'Khái niệm liên quan' : 'Related Concepts'}
                     </h3>
                     <div className="text-xs text-[#168A8A] dark:text-[#4AD1D1]">
-                      {activeTopic.relatedConcepts.join(' · ')}
+                      {(isVi && activeTopic.relatedConceptsVi
+                        ? activeTopic.relatedConceptsVi
+                        : activeTopic.relatedConcepts
+                      ).join(' · ')}
                     </div>
                   </div>
                 </div>
@@ -271,9 +298,16 @@ export const AcademyView: React.FC = () => {
                     </span>
                   )}
                 </div>
-                <p className="text-sm font-medium">{activeTopic.quiz.question}</p>
+                <p className="text-sm font-medium">
+                  {isVi && activeTopic.quiz.questionVi
+                    ? activeTopic.quiz.questionVi
+                    : activeTopic.quiz.question}
+                </p>
                 <div className="space-y-2">
-                  {activeTopic.quiz.options.map((opt, idx) => {
+                  {(isVi && activeTopic.quiz.optionsVi
+                    ? activeTopic.quiz.optionsVi
+                    : activeTopic.quiz.options
+                  ).map((opt, idx) => {
                     const picked = quizChoice[activeTopic.id];
                     const isPicked = picked === idx;
                     const isCorrect = idx === activeTopic.quiz.correctIndex;
@@ -296,7 +330,7 @@ export const AcademyView: React.FC = () => {
                             activeTopic.id,
                             idx,
                             activeTopic.quiz.correctIndex,
-                            activeTopic.title
+                            isVi && activeTopic.titleVi ? activeTopic.titleVi : activeTopic.title
                           )
                         }
                         className={`w-full text-left px-4 py-2.5 rounded-lg border text-xs font-medium transition-colors flex items-center justify-between gap-3 ${cls}`}
@@ -314,7 +348,9 @@ export const AcademyView: React.FC = () => {
                 </div>
                 {quizChoice[activeTopic.id] !== undefined && (
                   <p className="text-xs lw-muted bg-[#168A8A]/10 border border-[#168A8A]/30 p-3 rounded-lg">
-                    {activeTopic.quiz.explanation}
+                    {isVi && activeTopic.quiz.explanationVi
+                      ? activeTopic.quiz.explanationVi
+                      : activeTopic.quiz.explanation}
                   </p>
                 )}
               </div>
@@ -478,7 +514,7 @@ export const AcademyView: React.FC = () => {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
               <div className="lg:col-span-4 lw-panel rounded-xl border p-3 space-y-1.5 max-h-[480px] overflow-y-auto">
                 <div className="px-2 py-1 text-xs font-semibold lw-muted">
-                  {t.academy.docLibrary} (15)
+                  {t.academy.docLibrary} ({TRADE_DOCUMENTS.length})
                 </div>
                 {TRADE_DOCUMENTS.map((doc) => (
                   <button
@@ -490,7 +526,7 @@ export const AcademyView: React.FC = () => {
                         : 'lw-panel border-transparent hover:bg-[var(--bg-secondary)] lw-muted'
                     }`}
                   >
-                    <span className="truncate">{doc.name}</span>
+                    <span className="truncate">{isVi && doc.nameVi ? doc.nameVi : doc.name}</span>
                     <span className="font-mono text-[10px] text-[#168A8A] dark:text-[#4AD1D1] shrink-0">
                       {doc.shortCode}
                     </span>
@@ -502,18 +538,19 @@ export const AcademyView: React.FC = () => {
                 <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[var(--border-subtle)]">
                   <div>
                     <div className="text-xs font-medium text-[#168A8A] dark:text-[#4AD1D1]">
-                      {activeDoc.category} · {isVi ? 'Phát hành bởi' : 'Issued by'}{' '}
-                      {activeDoc.issuer}
+                      {isVi && activeDoc.categoryVi ? activeDoc.categoryVi : activeDoc.category} ·{' '}
+                      {isVi ? 'Phát hành bởi' : 'Issued by'}{' '}
+                      {isVi && activeDoc.issuerVi ? activeDoc.issuerVi : activeDoc.issuer}
                     </div>
                     <h2 className="text-xl font-bold mt-0.5 flex items-center gap-2">
                       <FileText className="w-5 h-5 text-[#168A8A]" />
-                      <span>{activeDoc.name}</span>
+                      <span>{isVi && activeDoc.nameVi ? activeDoc.nameVi : activeDoc.name}</span>
                     </h2>
                   </div>
                 </div>
 
                 <p className="text-sm lw-muted leading-relaxed">
-                  {activeDoc.purpose}
+                  {isVi && activeDoc.purposeVi ? activeDoc.purposeVi : activeDoc.purpose}
                 </p>
 
                 <div className="space-y-3">

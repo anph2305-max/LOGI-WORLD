@@ -8,10 +8,16 @@ import {
   Compass,
   FileText,
   Layers,
+  Leaf,
   MapPin,
   ShieldAlert,
   Truck,
+  Zap,
 } from 'lucide-react';
+import {
+  compareTraditionalVsGreen,
+  getIncotermEmissionsAccountability,
+} from '../data/greenLogisticsData';
 import {
   INCOTERM_CHAIN_NODES,
   INCOTERM_CODES,
@@ -32,7 +38,11 @@ const CHAIN_NODES_VI: Record<string, string> = {
   'Buyer Premises': 'Kho Người mua',
 };
 
-function mapBuildingToChainIndex(id: BuildingId): number {
+function mapBuildingToChainIndex(
+  id: BuildingId,
+  idx?: number,
+  routeNodes?: BuildingId[]
+): number {
   switch (id) {
     case 'supplier':
     case 'factory':
@@ -42,8 +52,17 @@ function mapBuildingToChainIndex(id: BuildingId): number {
     case 'truck_terminal':
     case 'rail_terminal':
       return 1; // Origin Inland Carrier
-    case 'customs':
+    case 'customs': {
+      if (
+        idx !== undefined &&
+        routeNodes &&
+        (routeNodes.slice(0, idx).includes('seaport') ||
+          routeNodes.slice(0, idx).includes('airport'))
+      ) {
+        return 5; // Destination Import Customs
+      }
       return 2; // Export Customs
+    }
     case 'container_yard':
       return 3; // Port / Terminal (Alongside / CY)
     case 'seaport':
@@ -70,15 +89,18 @@ export const FlowLabView: React.FC = () => {
   const setActiveNav = useLogiStore((s) => s.setActiveNav);
   const activeLayers = useLogiStore((s) => s.activeLayers);
   const toggleLayer = useLogiStore((s) => s.toggleLayer);
+  const greenMode = useLogiStore((s) => s.greenMode);
+  const toggleGreenMode = useLogiStore((s) => s.toggleGreenMode);
   const awardLearningProgress = useLogiStore((s) => s.awardLearningProgress);
 
   const [visibleLayers, setVisibleLayers] = useState<
-    Record<'cargo' | 'cost' | 'risk' | 'operational', boolean>
+    Record<'cargo' | 'cost' | 'risk' | 'operational' | 'emissions', boolean>
   >({
     cargo: true,
     cost: true,
     risk: true,
     operational: false,
+    emissions: false,
   });
   const [activeNoteTab, setActiveNoteTab] = useState<IncotermLayer>('risk');
   const [compareMode, setCompareMode] = useState(false);
@@ -86,11 +108,15 @@ export const FlowLabView: React.FC = () => {
     Record<string, number | undefined>
   >({});
 
-  const primaryLayers: { id: 'cargo' | 'cost' | 'risk' | 'operational'; label: string }[] = [
+  const primaryLayers: {
+    id: 'cargo' | 'cost' | 'risk' | 'operational' | 'emissions';
+    label: string;
+  }[] = [
     { id: 'cargo', label: t.flowLab.layerCargo },
     { id: 'cost', label: t.flowLab.layerCost },
     { id: 'risk', label: t.flowLab.layerRisk },
     { id: 'operational', label: t.flowLab.layerOps },
+    { id: 'emissions', label: t.flowLab.layerEmissions },
   ];
 
   const extraLayers: { id: IncotermLayer; label: string }[] = [
@@ -112,6 +138,9 @@ export const FlowLabView: React.FC = () => {
   const rule = INCOTERMS_DATA[labIncoterm];
   const compRule = INCOTERMS_DATA[compareIncoterm];
   const hasCostRiskSplit = rule.riskTransferNodeIndex !== rule.costTransferNodeIndex;
+  const greenComparison = activeShipment
+    ? compareTraditionalVsGreen(activeShipment)
+    : null;
 
   const anyModeCodes = INCOTERM_CODES.filter(
     (c) => INCOTERMS_DATA[c].modeGroup === 'any_mode'
@@ -120,7 +149,9 @@ export const FlowLabView: React.FC = () => {
     (c) => INCOTERMS_DATA[c].modeGroup === 'sea_inland_waterway'
   );
 
-  const togglePrimaryLayer = (id: 'cargo' | 'cost' | 'risk' | 'operational') => {
+  const togglePrimaryLayer = (
+    id: 'cargo' | 'cost' | 'risk' | 'operational' | 'emissions'
+  ) => {
     setVisibleLayers((prev) => ({ ...prev, [id]: !prev[id] }));
     setActiveNoteTab(id);
   };
@@ -130,6 +161,7 @@ export const FlowLabView: React.FC = () => {
     if (!activeLayers.cargoFlow) toggleLayer('cargoFlow');
     if (!activeLayers.costAllocation) toggleLayer('costAllocation');
     if (!activeLayers.riskTransfer) toggleLayer('riskTransfer');
+    if (visibleLayers.emissions && !activeLayers.emissions) toggleLayer('emissions');
     setActiveNav('world');
   };
 
@@ -604,7 +636,11 @@ export const FlowLabView: React.FC = () => {
                         }}
                       >
                         {activeShipment.routeNodes.map((nodeId, idx) => {
-                          const chainIdx = mapBuildingToChainIndex(nodeId);
+                          const chainIdx = mapBuildingToChainIndex(
+                            nodeId,
+                            idx,
+                            activeShipment.routeNodes
+                          );
                           const sellerPays = chainIdx < rule.costTransferNodeIndex;
                           const isBoundary = chainIdx === rule.costTransferNodeIndex;
                           return (
@@ -657,7 +693,11 @@ export const FlowLabView: React.FC = () => {
                         }}
                       >
                         {activeShipment.routeNodes.map((nodeId, idx) => {
-                          const chainIdx = mapBuildingToChainIndex(nodeId);
+                          const chainIdx = mapBuildingToChainIndex(
+                            nodeId,
+                            idx,
+                            activeShipment.routeNodes
+                          );
                           const sellerRisk = chainIdx < rule.riskTransferNodeIndex;
                           const isBoundary = chainIdx === rule.riskTransferNodeIndex;
                           return (
@@ -710,13 +750,70 @@ export const FlowLabView: React.FC = () => {
                         }}
                       >
                         {activeShipment.routeNodes.map((nodeId, idx) => {
-                          const chainIdx = mapBuildingToChainIndex(nodeId);
+                          const chainIdx = mapBuildingToChainIndex(
+                            nodeId,
+                            idx,
+                            activeShipment.routeNodes
+                          );
                           return (
                             <div
                               key={`ops-${nodeId}-${idx}`}
                               className="p-1.5 rounded-md lw-panel border text-[10px] font-medium text-center leading-tight flex items-center justify-center min-h-[36px]"
                             >
                               {renderOperationalOwner(chainIdx)}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Layer 5: Emissions & EU CBAM Accountability */}
+                  {visibleLayers.emissions && (
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between text-[11px] font-semibold text-[#3E9B63] dark:text-[#6EE7A8]">
+                        <span className="flex items-center gap-1.5">
+                          <Leaf className="w-3.5 h-3.5" />
+                          <span>
+                            {isVi ? 'Lớp 5 · ' : 'Layer 5 · '}
+                            {t.flowLab.layerEmissions}
+                          </span>
+                        </span>
+                        <span className="lw-muted font-normal">
+                          {isVi
+                            ? 'Trách nhiệm Scope 1/3 & Khai báo CBAM'
+                            : 'Scope 1/3 Control & CBAM Filing'}
+                        </span>
+                      </div>
+                      <div
+                        className="grid gap-2"
+                        style={{
+                          gridTemplateColumns: `repeat(${activeShipment.routeNodes.length}, minmax(0, 1fr))`,
+                        }}
+                      >
+                        {activeShipment.routeNodes.map((nodeId, idx) => {
+                          const chainIdx = mapBuildingToChainIndex(
+                            nodeId,
+                            idx,
+                            activeShipment.routeNodes
+                          );
+                          const acc = getIncotermEmissionsAccountability(
+                            rule.code,
+                            chainIdx,
+                            isVi
+                          );
+                          const cls =
+                            acc.owner === 'seller'
+                              ? 'bg-[#3E9B63]/18 text-[#1D5432] dark:text-[#9BE2B5] border-[#3E9B63]/50'
+                              : acc.owner === 'shared'
+                              ? 'bg-[#168A8A]/18 text-[#168A8A] dark:text-[#4AD1D1] border-[#168A8A]/50'
+                              : 'bg-[#E99A43]/18 text-[#8D4E10] dark:text-[#F6C486] border-[#E99A43]/50';
+                          return (
+                            <div
+                              key={`em-${nodeId}-${idx}`}
+                              className={`p-1.5 rounded-md border text-[10px] font-semibold text-center leading-tight flex items-center justify-center min-h-[36px] ${cls}`}
+                            >
+                              {acc.label}
                             </div>
                           );
                         })}
@@ -814,6 +911,27 @@ export const FlowLabView: React.FC = () => {
                   })}
                 </div>
               )}
+              {visibleLayers.emissions && (
+                <div className="grid grid-cols-7 gap-2">
+                  {INCOTERM_CHAIN_NODES.map((_, idx) => {
+                    const acc = getIncotermEmissionsAccountability(rule.code, idx, isVi);
+                    const cls =
+                      acc.owner === 'seller'
+                        ? 'bg-[#3E9B63]/18 text-[#1D5432] dark:text-[#9BE2B5] border-[#3E9B63]/50'
+                        : acc.owner === 'shared'
+                        ? 'bg-[#168A8A]/18 text-[#168A8A] dark:text-[#4AD1D1] border-[#168A8A]/50'
+                        : 'bg-[#E99A43]/18 text-[#8D4E10] dark:text-[#F6C486] border-[#E99A43]/50';
+                    return (
+                      <div
+                        key={`std-em-${idx}`}
+                        className={`min-h-[32px] px-1 rounded-md border flex items-center justify-center text-[10px] font-semibold text-center leading-tight ${cls}`}
+                      >
+                        {acc.label}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
 
@@ -842,6 +960,132 @@ export const FlowLabView: React.FC = () => {
               {rule.layerNotes[activeNoteTab]}
             </div>
           </div>
+
+          {/* Traditional vs. Green Logistics Comparison Toggle Panel */}
+          {activeShipment && greenComparison && (
+            <div className="p-4 rounded-xl lw-surface border space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-xs font-bold flex items-center gap-1.5 text-[#226B41] dark:text-[#6EE7A8]">
+                    <Leaf className="w-4 h-4 text-[#3E9B63]" />
+                    <span>{t.flowLab.greenCompareTitle}</span>
+                  </h3>
+                  <p className="text-[11px] lw-muted mt-0.5">
+                    {activeShipment.id} · {activeShipment.weightKg.toLocaleString()} kg ·{' '}
+                    {activeShipment.transportMode.toUpperCase()}
+                  </p>
+                </div>
+                <button
+                  onClick={toggleGreenMode}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+                    greenMode
+                      ? 'bg-[#3E9B63] text-white border-[#3E9B63]'
+                      : 'lw-panel lw-muted border-[var(--border-subtle)] hover:border-[#3E9B63]'
+                  }`}
+                >
+                  <Leaf className="w-3.5 h-3.5" />
+                  <span>
+                    {greenMode
+                      ? t.flowLab.greenModeActive
+                      : isVi
+                      ? 'Bật Chế độ Xanh trên Thế giới 3D'
+                      : 'Enable Green Mode in 3D World'}
+                  </span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                <div
+                  className={`p-3 rounded-lg border ${
+                    !greenMode
+                      ? 'lw-panel border-[#D98A3C]/60'
+                      : 'lw-panel border-[var(--border-subtle)] opacity-80'
+                  }`}
+                >
+                  <div className="flex items-center justify-between font-bold mb-2">
+                    <span>{isVi ? 'Vận hành Truyền thống' : 'Traditional Logistics'}</span>
+                    {!greenMode && (
+                      <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#D98A3C]/18 text-[#9E5B13] dark:text-[#F4B467]">
+                        ACTIVE
+                      </span>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+                    <div className="p-2 rounded lw-surface">
+                      <div className="text-[10px] lw-muted">{isVi ? 'Chi phí' : 'Cost'}</div>
+                      <div className="font-mono font-bold tabular-nums">
+                        ${greenComparison.traditional.costUsd.toLocaleString()}
+                      </div>
+                    </div>
+                    <div className="p-2 rounded lw-surface">
+                      <div className="text-[10px] lw-muted">{isVi ? 'Thời gian' : 'Transit'}</div>
+                      <div className="font-mono font-bold tabular-nums">
+                        {greenComparison.traditional.transitDays}d
+                      </div>
+                    </div>
+                    <div className="p-2 rounded lw-surface">
+                      <div className="text-[10px] lw-muted">{isVi ? 'Năng lượng' : 'Energy'}</div>
+                      <div className="font-mono font-bold tabular-nums">
+                        {greenComparison.traditional.energyMJ.toLocaleString()} MJ
+                      </div>
+                    </div>
+                    <div className="p-2 rounded lw-surface">
+                      <div className="text-[10px] lw-muted">CO₂e</div>
+                      <div className="font-mono font-bold tabular-nums">
+                        {greenComparison.traditional.carbonKgCO2e.toLocaleString()} kg
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div
+                  className={`p-3 rounded-lg border ${
+                    greenMode
+                      ? 'bg-[#3E9B63]/12 border-[#3E9B63]'
+                      : 'lw-panel border-[var(--border-subtle)]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between font-bold mb-2 text-[#226B41] dark:text-[#6EE7A8]">
+                    <span className="flex items-center gap-1">
+                      <Zap className="w-3.5 h-3.5" />
+                      <span>
+                        {t.world.greenModeLabel}
+                      </span>
+                    </span>
+                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#3E9B63] text-white">
+                      -{greenComparison.co2SavedPercent}% CO₂e
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+                    <div className="p-2 rounded lw-surface">
+                      <div className="text-[10px] lw-muted">{isVi ? 'Chi phí' : 'Cost'}</div>
+                      <div className="font-mono font-bold tabular-nums">
+                        ${greenComparison.green.costUsd.toLocaleString()}
+                      </div>
+                    </div>
+                    <div className="p-2 rounded lw-surface">
+                      <div className="text-[10px] lw-muted">{isVi ? 'Thời gian' : 'Transit'}</div>
+                      <div className="font-mono font-bold tabular-nums">
+                        {greenComparison.green.transitDays}d
+                      </div>
+                    </div>
+                    <div className="p-2 rounded lw-surface">
+                      <div className="text-[10px] lw-muted">{isVi ? 'Năng lượng' : 'Energy'}</div>
+                      <div className="font-mono font-bold tabular-nums text-[#3E9B63] dark:text-[#6EE7A8]">
+                        {greenComparison.green.energyMJ.toLocaleString()} MJ
+                      </div>
+                    </div>
+                    <div className="p-2 rounded lw-surface">
+                      <div className="text-[10px] lw-muted">CO₂e</div>
+                      <div className="font-mono font-bold tabular-nums text-[#3E9B63] dark:text-[#6EE7A8]">
+                        {greenComparison.green.carbonKgCO2e.toLocaleString()} kg
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Structured Reference Cards */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">

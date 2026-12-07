@@ -50,6 +50,7 @@ export const INCOTERMS_DATA: Record<IncotermCode, IncotermRule> = {
       document: 'Seller provides Commercial Invoice & Packing List; Buyer handles Export Declaration & B/L.',
       information: 'Seller notifies Buyer of Cargo Readiness Date; Buyer dispatches carrier.',
       payment: 'Typically Open Account or Advance Payment; L/C is risky for Seller if Buyer controls B/L.',
+      emissions: 'Buyer controls 100% of transport mode & fleet emissions (Scope 3 upstream); Seller only accounts for manufacturing embedded emissions (CBAM).',
     },
     checkpoint: {
       question: 'Under EXW, if a pallet falls off the forklift while loading the buyer’s truck at the seller’s warehouse, who bears the risk?',
@@ -114,6 +115,7 @@ export const INCOTERMS_DATA: Record<IncotermCode, IncotermRule> = {
       document: 'Seller secures Export Declaration and Carrier Receipt / Forwarder Cargo Receipt.',
       information: 'Buyer communicates Carrier Name, Booking Ref, and Gate-in cut-off to Seller.',
       payment: 'Incoterms 2020 permits On-Board B/L option so Seller can satisfy Bank L/C rules.',
+      emissions: 'Seller controls origin drayage emissions; Buyer selects main carrier (rail/ocean/EV) and reports main-leg Scope 3 + CBAM import filing.',
     },
     checkpoint: {
       question: 'Why do ICC Incoterms 2020 rules recommend FCA instead of FOB for containerized ocean cargo?',
@@ -175,6 +177,7 @@ export const INCOTERMS_DATA: Record<IncotermCode, IncotermRule> = {
       document: 'Seller obtains Dock Receipt / Quay Receipt and Export Clearance.',
       information: 'Buyer must give timely notice of vessel name, berth, and loading window.',
       payment: 'Usually Wire Transfer or L/C against Mate’s/Dock Receipt.',
+      emissions: 'Seller manages quay delivery emissions; Buyer controls ocean vessel carbon intensity & port stevedoring energy.',
     },
     checkpoint: {
       question: 'Which cargo type is most suitable for FAS (Free Alongside Ship)?',
@@ -239,6 +242,7 @@ export const INCOTERMS_DATA: Record<IncotermCode, IncotermRule> = {
       document: 'Shipping line issues Shipped On Board Bill of Lading.',
       information: 'Buyer sends Carrier Booking Confirmation; Seller provides Shipping Instructions (SI).',
       payment: 'Very compatible with Letters of Credit requiring an On-Board Bill of Lading.',
+      emissions: 'Seller handles origin truck/port loading emissions; Buyer chooses ocean carrier speed/fuel (slow-steaming, green methanol) and EU CBAM import reporting.',
     },
     checkpoint: {
       question: 'Under FOB, if a container crane drops the cargo into the harbor while lifting it onto the ship at the origin port, who bears the loss?',
@@ -302,6 +306,7 @@ export const INCOTERMS_DATA: Record<IncotermCode, IncotermRule> = {
       document: 'Seller provides Freight Prepaid Bill of Lading to Buyer.',
       information: 'Seller must notify Buyer promptly when goods are loaded so Buyer can insure.',
       payment: 'Buyer often pays against Freight Prepaid B/L under L/C or D/P.',
+      emissions: 'Seller selects main ocean vessel & pays freight — holding direct leverage over sea-leg gCO2e/t-km; Buyer still files destination CBAM import declarations.',
     },
     checkpoint: {
       question: 'In CFR Shanghai → Rotterdam, a storm sinks the vessel mid-voyage. Who bears the risk of cargo loss?',
@@ -365,6 +370,7 @@ export const INCOTERMS_DATA: Record<IncotermCode, IncotermRule> = {
       document: 'Seller delivers Commercial Invoice, Freight Prepaid B/L, and Endorsed Insurance Certificate.',
       information: 'Seller provides insurance policy details and vessel ETA.',
       payment: 'Standard term for Letter of Credit maritime trade.',
+      emissions: 'Seller chooses sea carrier (controlling primary maritime emissions) and shares GLEC carbon/CBAM data; Buyer clears EU CBAM at import.',
     },
     checkpoint: {
       question: 'Under CIF, what level of marine insurance is the seller legally required to purchase by default?',
@@ -426,6 +432,7 @@ export const INCOTERMS_DATA: Record<IncotermCode, IncotermRule> = {
       document: 'Air Waybill, Multimodal Transport Document, or CMR marked Freight Prepaid.',
       information: 'Seller transmits carrier tracking and handover confirmation.',
       payment: 'Common in open account or documentary credit air/road trade.',
+      emissions: 'CRITICAL GREEN CHOICE: Seller picks main transport mode (Air = 602 gCO2e/t-km vs Rail = 22 gCO2e/t-km), shaping 90%+ of shipment footprint.',
     },
     checkpoint: {
       question: 'In a multimodal CPT shipment (Truck → Air Freight → Destination Hub), when does risk transfer to the buyer?',
@@ -488,6 +495,7 @@ export const INCOTERMS_DATA: Record<IncotermCode, IncotermRule> = {
       document: 'Multimodal Transport Doc / AWB + Clause A Insurance Certificate.',
       information: 'Full tracking visibility shared from origin pickup through destination arrival.',
       payment: 'Strong protection for L/C and bank-financed high-value shipments.',
+      emissions: 'Seller selects multimodal carrier mix and must supply verified carbon/CBAM certificates to enable Buyer’s customs release in regulated markets.',
     },
     checkpoint: {
       question: 'What major change did Incoterms 2020 introduce for CIP compared to CIF?',
@@ -547,6 +555,7 @@ export const INCOTERMS_DATA: Record<IncotermCode, IncotermRule> = {
       document: 'Seller supplies delivery documents; Buyer files Import Customs Declaration.',
       information: 'Close coordination needed before arrival so customs clearance does not stall delivery.',
       payment: 'Often used in regional cross-border trade and B2B supply contracts.',
+      emissions: 'Seller controls end-to-end transport emissions (origin + main + destination drayage) and can optimize modal shift to rail/EV trucks; Buyer remains Importer of Record for CBAM.',
     },
     checkpoint: {
       question: 'Under DAP Buyer Warehouse, who is responsible for clearing import customs and paying import VAT/duties?',
@@ -609,6 +618,7 @@ export const INCOTERMS_DATA: Record<IncotermCode, IncotermRule> = {
       document: 'Signed Proof of Delivery (POD) upon completion of unloading.',
       information: 'Buyer confirms receiving dock availability and customs release before unloading.',
       payment: 'Payment milestones often tied to unloaded POD.',
+      emissions: 'Seller manages transit emissions plus destination crane/forklift energy (electric vs diesel equipment); Buyer files import CBAM/duties.',
     },
     checkpoint: {
       question: 'Which Incoterm 2020 rule is the ONLY one that requires the seller to unload the goods at the destination?',
@@ -668,6 +678,7 @@ export const INCOTERMS_DATA: Record<IncotermCode, IncotermRule> = {
       document: 'Seller handles Export & Import Declarations, B/L/AWB, and POD.',
       information: 'Buyer receives simple door delivery tracking without customs headaches.',
       payment: 'Landed-cost pricing invoiced directly to Buyer or marketplace checkout.',
+      emissions: 'MAXIMUM CARBON & CBAM ACCOUNTABILITY: Seller pays end-to-end freight AND clears import customs, making Seller directly liable for CBAM border carbon certificates & tariffs.',
     },
     checkpoint: {
       question: 'What is the biggest legal risk for an exporter agreeing to DDP in a foreign country?',

@@ -91,15 +91,15 @@ function readStoredCameraHintDismissed(): boolean {
 
 function routeNodesForMode(mode: TransportMode): BuildingId[] {
   if (mode === 'air') {
-    return ['factory', 'packaging', 'warehouse', 'truck_terminal', 'customs', 'airport', 'importer'];
+    return ['factory', 'packaging', 'warehouse', 'customs', 'airport', 'customs', 'importer'];
   }
   if (mode === 'rail') {
-    return ['factory', 'warehouse', 'rail_terminal', 'customs', 'container_yard', 'seaport', 'importer'];
+    return ['factory', 'warehouse', 'rail_terminal', 'customs', 'seaport', 'customs', 'importer'];
   }
   if (mode === 'road') {
     return ['factory', 'warehouse', 'truck_terminal', 'distribution', 'importer'];
   }
-  return ['factory', 'warehouse', 'truck_terminal', 'container_yard', 'seaport', 'importer'];
+  return ['factory', 'warehouse', 'container_yard', 'customs', 'seaport', 'customs', 'importer'];
 }
 
 function createInitialShipments(): Shipment[] {
@@ -336,9 +336,11 @@ interface LogiStoreState {
   dismissCameraHint: () => void;
   setWorldSearchQuery: (q: string) => void;
 
-  // World layers
+  // World layers & Green Logistics simulation mode
   activeLayers: Record<VisualizationLayer, boolean>;
   toggleLayer: (layer: VisualizationLayer) => void;
+  greenMode: boolean;
+  toggleGreenMode: () => void;
 
   // Event-driven simulation
   shipments: Shipment[];
@@ -572,6 +574,7 @@ export const useLogiStore = create<LogiStoreState>((set, get) => ({
     riskTransfer: false,
     documents: true,
     labels: false,
+    emissions: false,
   },
   toggleLayer: (layer) =>
     set((state) => ({
@@ -580,6 +583,8 @@ export const useLogiStore = create<LogiStoreState>((set, get) => ({
         [layer]: !state.activeLayers[layer],
       },
     })),
+  greenMode: false,
+  toggleGreenMode: () => set((state) => ({ greenMode: !state.greenMode })),
 
   shipments: createInitialShipments(),
   activeShipmentId: TRADE_MISSIONS[0].presetShipment.id,
@@ -989,13 +994,13 @@ export const useLogiStore = create<LogiStoreState>((set, get) => ({
     }
 
     if (input.transportMode === 'rail') {
-      routeNodes.push('rail_terminal', 'customs', 'container_yard', 'seaport', 'importer');
+      routeNodes.push('rail_terminal', 'customs', 'seaport', 'customs', 'importer');
     } else if (input.transportMode === 'air') {
-      routeNodes.push('truck_terminal', 'customs', 'airport', 'importer');
+      routeNodes.push('truck_terminal', 'customs', 'airport', 'customs', 'importer');
     } else if (input.transportMode === 'road') {
       routeNodes.push('truck_terminal', 'distribution');
     } else {
-      routeNodes.push('truck_terminal', 'customs', 'container_yard', 'seaport', 'importer');
+      routeNodes.push('truck_terminal', 'container_yard', 'customs', 'seaport', 'customs', 'importer');
     }
 
     if (input.destination !== routeNodes[routeNodes.length - 1]) {

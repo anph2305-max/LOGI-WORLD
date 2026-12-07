@@ -322,6 +322,178 @@ export const KNOWLEDGE_NODES: KnowledgeNode[] = [
       explanation: 'Noting discrepancies immediately on the POD with photo evidence is essential to pursue a carrier or marine insurance claim.',
     },
   },
+  {
+    id: 'k_green_modal_shift',
+    title: 'Modal Shift & Low-Carbon Freight Corridors',
+    titleVi: 'Chuyển dịch Phương thức (Modal Shift) & Hành lang Vận tải Xanh',
+    category: 'Green Logistics & CBAM',
+    categoryVi: 'Logistics Xanh & CBAM',
+    relatedBuildingId: 'rail_terminal',
+    definition:
+      'Modal shift transfers freight from carbon-intensive road or air transport onto electric rail or container sea vessels to cut gCO2e per tonne-km by 60–96%.',
+    definitionVi:
+      'Chuyển dịch phương thức (Modal Shift) là việc chuyển hàng hóa từ đường bộ diesel hoặc hàng không phát thải cao sang đường sắt điện khí hóa hoặc tàu biển container, giúp giảm 60–96% lượng khí thải gCO2e trên mỗi tấn-km.',
+    explanation:
+      'Under GLEC Framework v3, dedicated air freight emits ~602 gCO2e/t-km and diesel trucking emits ~62 gCO2e/t-km, whereas electric rail emits ~22 gCO2e/t-km and ocean container vessels ~16 gCO2e/t-km. Shifting inland port drayage above 250 km from diesel truck to rail intermodal sharply reduces both fuel burn and port highway congestion.',
+    explanationVi:
+      'Theo chuẩn GLEC v3, vận tải hàng không phát thải khoảng 602 gCO2e/tấn-km và xe đầu kéo diesel phát thải 62 gCO2e/tấn-km, trong khi đường sắt chỉ phát thải ~22 gCO2e/tấn-km và tàu biển container ~16 gCO2e/tấn-km. Chuyển các chặng nội địa dài trên 250 km từ xe tải sang tàu hỏa giúp giảm mạnh chi phí nhiên liệu và phát thải Scope 3.',
+    example:
+      'Moving 20 tonnes of electronics 500 km from factory to port via Rail Terminal instead of diesel truck cuts corridor emissions from 620 kg CO2e down to 220 kg CO2e (-64.5%).',
+    exampleVi:
+      'Vận chuyển 20 tấn linh kiện qua quãng đường 500 km tới cảng bằng Ga Đường sắt thay vì xe tải diesel giúp giảm phát thải từ 620 kg CO2e xuống còn 220 kg CO2e (-64.5%).',
+    relatedConcepts: ['Intermodal Rail', 'Slow Steaming', 'EV Drayage', 'GLEC Intensity'],
+    relatedConceptsVi: ['Đường sắt Liên vận', 'Giảm tốc độ tàu (Slow Steaming)', 'Xe đầu kéo điện', 'Hệ số phát thải GLEC'],
+    commonMistakes: [
+      'Defaulting to air freight for minor schedule buffers without checking Sea-Air or Rail-Sea intermodal carbon trade-offs.',
+    ],
+    commonMistakesVi: [
+      'Lạm dụng máy bay chở hàng chỉ để bù vài ngày trễ sản xuất mà không tính toán phương án Rail-Sea hoặc tối ưu lịch tàu.',
+    ],
+    quiz: {
+      question: 'According to GLEC Framework v3 factors, shifting 18 tonnes of inland freight from heavy diesel truck (62 gCO2e/t-km) to electric rail (22 gCO2e/t-km) reduces carbon intensity by roughly:',
+      questionVi: 'Theo hệ số GLEC v3, chuyển 18 tấn hàng nội địa từ xe đầu kéo diesel (62 gCO2e/t-km) sang đường sắt (22 gCO2e/t-km) giúp giảm cường độ phát thải khoảng bao nhiêu?',
+      options: ['10%', '65%', '98%'],
+      optionsVi: ['10%', '65%', '98%'],
+      correctIndex: 1,
+      explanation: 'Dropping from 62 to 22 gCO2e/t-km cuts transport emissions by ~64.5% per tonne-kilometer.',
+      explanationVi: 'Giảm từ 62 xuống 22 gCO2e/t-km giúp cắt giảm khoảng 64.5% lượng CO2e trên mỗi tấn-km.',
+    },
+  },
+  {
+    id: 'k_carbon_glec',
+    title: 'Transport Carbon Accounting (GLEC v3 / ISO 14083)',
+    titleVi: 'Đo lường Phát thải Vận tải (Chuẩn GLEC v3 / ISO 14083)',
+    category: 'Green Logistics & CBAM',
+    categoryVi: 'Logistics Xanh & CBAM',
+    relatedBuildingId: 'freight_forwarder',
+    definition:
+      'ISO 14083 and the GLEC Framework v3 establish the global Well-to-Wheel (WTW) formula: Emissions (kg CO2e) = Cargo Mass (tonnes) × Distance (km) × Emission Intensity (gCO2e/t-km) ÷ 1,000.',
+    definitionVi:
+      'Tiêu chuẩn ISO 14083 và Khung GLEC v3 quy định công thức tính phát thải toàn vòng đời nhiên liệu (Well-to-Wheel): Phát thải (kg CO2e) = Khối lượng (tấn) × Quãng đường (km) × Hệ số phát thải (gCO2e/tấn-km) ÷ 1.000.',
+    explanation:
+      'Well-to-Wheel (WTW) accounting captures both fuel production/electricity generation (Well-to-Tank) and vehicle combustion (Tank-to-Wheel). Freight forwarders aggregate segment distances and energy consumption (MJ/t-km) across road, rail, sea, and transshipment hubs to report Scope 3 Category 4 & 9 GHG inventories.',
+    explanationVi:
+      'Phép đo Well-to-Wheel bao gồm cả phát thải từ khâu sản xuất nhiên liệu/điện năng lẫn khâu vận hành phương tiện. Đại lý Forwarder tổng hợp quãng đường và mức tiêu thụ năng lượng (MJ/tấn-km) qua từng chặng xe tải, tàu hỏa, tàu biển và bến bãi để lập báo cáo Scope 3 cho chủ hàng.',
+    example:
+      '18.45 tonnes of coffee shipped 10,800 km by ocean container vessel (16 gCO2e/t-km) generates ~3,188 kg CO2e on the sea leg — vs. over 106,000 kg CO2e if flown by air.',
+    exampleVi:
+      '18,45 tấn cà phê đi tàu biển 10.800 km (16 gCO2e/t-km) chỉ phát thải ~3.188 kg CO2e trên biển — thấp hơn rất nhiều so với hơn 106.000 kg CO2e nếu đi máy bay.',
+    relatedConcepts: ['Well-to-Wheel (WTW)', 'Scope 3 Emissions', 'Tonne-Kilometer (t-km)', 'Energy Intensity (MJ)'],
+    relatedConceptsVi: ['Chuỗi Well-to-Wheel', 'Phát thải Scope 3', 'Tấn-Kilômét (t-km)', 'Cường độ Năng lượng (MJ)'],
+    commonMistakes: [
+      'Counting only tailpipe fuel (Tank-to-Wheel) and ignoring upstream electricity/refining emissions required by ISO 14083.',
+    ],
+    commonMistakesVi: [
+      'Chỉ tính khí thải ống xả (Tank-to-Wheel) mà bỏ qua phát thải sản xuất điện/nhiên liệu theo yêu cầu của ISO 14083.',
+    ],
+    quiz: {
+      question: 'Under GLEC Framework v3, what inputs multiply together to compute transport kg CO2e?',
+      questionVi: 'Theo khung GLEC v3, công thức tính kg CO2e vận tải nhân các đại lượng nào với nhau?',
+      options: [
+        'Invoice Value × Tariff Rate',
+        'Cargo Weight (tonnes) × Distance (km) × Emission Factor (gCO2e/t-km) ÷ 1,000',
+        'Container Length × Customs Fee',
+      ],
+      optionsVi: [
+        'Trị giá hóa đơn × Thuế suất nhập khẩu',
+        'Khối lượng hàng (tấn) × Quãng đường (km) × Hệ số phát thải (gCO2e/t-km) ÷ 1.000',
+        'Chiều dài container × Phí lưu bãi',
+      ],
+      correctIndex: 1,
+      explanation: 'Transport GHG emissions scale directly with tonne-kilometers (mass × distance) multiplied by the mode-specific WTW emission factor.',
+      explanationVi: 'Phát thải vận tải tỷ lệ thuận với số tấn-kilômét (khối lượng × quãng đường) nhân với hệ số phát thải của từng phương thức.',
+    },
+  },
+  {
+    id: 'k_cbam_compliance',
+    title: 'EU CBAM (Carbon Border Adjustment Mechanism)',
+    titleVi: 'Cơ chế Điều chỉnh Biên giới Carbon EU (CBAM)',
+    category: 'Green Logistics & CBAM',
+    categoryVi: 'Logistics Xanh & CBAM',
+    relatedBuildingId: 'customs',
+    definition:
+      'EU CBAM requires importers of carbon-intensive goods (steel, aluminum, cement, fertilizers, electricity, hydrogen) to declare verified embedded emissions and surrender CBAM certificates matching the EU ETS carbon price.',
+    definitionVi:
+      'Cơ chế CBAM của Liên minh Châu Âu yêu cầu nhà nhập khẩu các mặt hàng thâm dụng carbon (thép, nhôm, xi măng, phân bón, điện, hydro) phải khai báo lượng phát thải tích hợp đã kiểm toán và nộp chứng chỉ CBAM tương ứng với giá carbon EU ETS.',
+    explanation:
+      'If an exporter fails to share verified installation-level carbon intensity data before arrival at EU customs, the importer faces punitive EU default values and customs clearance delays. Under DDP, the Seller holds import clearance and CBAM exposure directly; under FOB/CIF, the Buyer acts as CBAM Declarant but depends on Seller’s verified emission report.',
+    explanationVi:
+      'Nếu nhà xuất khẩu không cung cấp báo cáo phát thải tích hợp hợp lệ trước khi hàng cập cảng EU, hải quan sẽ áp mức mặc định rất cao hoặc tạm giữ lô hàng. Với điều kiện DDP, Người bán trực tiếp chịu rủi ro thông quan CBAM; với FOB/CIF, Người mua khai báo nhưng phụ thuộc hoàn toàn vào dữ liệu của Người bán.',
+    example:
+      'A Vietnamese steel fastener shipment entering Rotterdam avoids €4,800 in punitive default carbon charges by submitting an accredited CBAM Embedded Emissions Declaration.',
+    exampleVi:
+      'Lô bu-lông thép xuất từ Việt Nam vào cảng Rotterdam tránh được khoản phụ thu carbon mặc định €4.800 nhờ nộp sớm Tờ khai Phát thải Tích hợp CBAM đã kiểm toán.',
+    relatedConcepts: ['Embedded Emissions', 'EU ETS Certificates', 'CBAM Declarant', 'DDP Carbon Liability'],
+    relatedConceptsVi: ['Phát thải tích hợp', 'Chứng chỉ EU ETS', 'Người khai báo CBAM', 'Trách nhiệm DDP'],
+    commonMistakes: [
+      'Signing DDP contracts into the EU without factoring CBAM certificate costs or accredited emissions verification into landed price.',
+    ],
+    commonMistakesVi: [
+      'Ký hợp đồng DDP xuất sang EU nhưng quên tính chi phí chứng chỉ CBAM và kiểm toán phát thải vào giá bán.',
+    ],
+    quiz: {
+      question: 'What happens if CBAM-covered goods arrive at an EU port without verified embedded emissions data?',
+      questionVi: 'Điều gì xảy ra nếu lô hàng thuộc diện CBAM cập cảng EU mà thiếu dữ liệu phát thải đã xác minh?',
+      options: [
+        'EU Customs waives all tariffs automatically',
+        'The shipment faces Customs Hold or punitive high default emission values and extra CBAM certificate costs',
+        'It converts automatically from DDP to EXW',
+      ],
+      optionsVi: [
+        'Hải quan EU miễn thuế tự động',
+        'Lô hàng có nguy cơ bị giữ thông quan hoặc bị áp mức phát thải mặc định rất cao, tăng mạnh chi phí chứng chỉ CBAM',
+        'Hợp đồng tự động chuyển từ DDP sang EXW',
+      ],
+      correctIndex: 1,
+      explanation: 'Missing verified supplier data triggers EU Customs scrutiny and punitive default emission benchmarks.',
+      explanationVi: 'Thiếu dữ liệu xác minh từ nhà máy sản xuất khiến nhà nhập khẩu chịu mức quy đổi phát thải mặc định bất lợi và nguy cơ chậm thông quan.',
+    },
+  },
+  {
+    id: 'k_reverse_circular',
+    title: 'Reverse Logistics & Circular Supply Chains',
+    titleVi: 'Logistics Ngược (Reverse Logistics) & Chuỗi cung ứng Tuần hoàn',
+    category: 'Green Logistics & CBAM',
+    categoryVi: 'Logistics Xanh & CBAM',
+    relatedBuildingId: 'distribution',
+    definition:
+      'Reverse logistics orchestrates the return flow of reusable pallets, empty containers, warranty returns, and recyclable materials from Retail/Importer back to Distribution Centers and Factories.',
+    definitionVi:
+      'Logistics ngược tổ chức luồng vận chuyển quay đầu đối với pallet tái sử dụng, vỏ container rỗng, hàng bảo hành và phế liệu tái chế từ Bán lẻ / Nhà nhập khẩu quay về Trung tâm phân phối hoặc Nhà máy.',
+    explanation:
+      'Coordinating backhaul triangulation—matching empty return trucks or containers with reverse recycling loads—eliminates deadhead (empty) kilometers, slashes Scope 3 emissions, and recovers raw material value in circular manufacturing.',
+    explanationVi:
+      'Kết hợp vận tải hai chiều (Backhaul / Triangulation) giúp xe tải hoặc container không chạy rỗng chiều về, cắt giảm trực tiếp số km chạy không tải, giảm phát thải CO2e và thu hồi nguyên liệu tái chế cho sản xuất tuần hoàn.',
+    example:
+      'A retail distribution truck delivering finished goods to stores backhauls compacted cardboard and reusable Euro-pallets on the return trip, cutting round-trip empty running from 50% to 8%.',
+    exampleVi:
+      'Xe tải giao hàng đến hệ thống bán lẻ tận dụng chiều về chở pallet nhựa tuần hoàn và bao bì tái chế về Trung tâm phân phối, giảm tỷ lệ chạy rỗng hai chiều từ 50% xuống còn 8%.',
+    relatedConcepts: ['Empty Backhaul Reduction', 'Container Triangulation', 'Circular Packaging', 'Extended Producer Responsibility'],
+    relatedConceptsVi: ['Giảm chạy rỗng chiều về', 'Ghép vòng container', 'Bao bì tuần hoàn', 'Trách nhiệm mở rộng (EPR)'],
+    commonMistakes: [
+      'Dispatching empty containers and delivery trucks back to depot separately instead of matching reverse backhaul loads.',
+    ],
+    commonMistakesVi: [
+      'Điều xe chạy rỗng quay về kho hoặc depot mà không ghép hàng thu hồi/tái chế trên cùng hành trình.',
+    ],
+    quiz: {
+      question: 'How does backhaul load matching in reverse logistics reduce logistics carbon footprint?',
+      questionVi: 'Việc ghép hàng chiều về (backhaul matching) trong logistics ngược giúp giảm phát thải carbon bằng cách nào?',
+      options: [
+        'It eliminates empty deadhead truck kilometers while recovering reusable assets',
+        'It switches sea freight to express air freight',
+        'It removes the Packing List requirement',
+      ],
+      optionsVi: [
+        'Loại bỏ quãng đường xe chạy rỗng vô ích đồng thời thu hồi bao bì, vật tư tái sử dụng',
+        'Chuyển hàng đường biển sang máy bay tốc hành',
+        'Bỏ qua chứng từ Packing List',
+      ],
+      correctIndex: 0,
+      explanation: 'Backhaul triangulation turns empty return legs into productive transport, maximizing fuel and carbon efficiency per tonne moved.',
+      explanationVi: 'Ghép tải chiều về tận dụng chuyến xe quay đầu, tối đa hóa hiệu suất nhiên liệu và giảm phát thải trên mỗi tấn hàng.',
+    },
+  },
 ];
 
 export const EXPORT_WORKFLOW: WorkflowStage[] = [
@@ -740,6 +912,25 @@ export const TRADE_DOCUMENTS: TradeDocument[] = [
       { label: 'Delivery Timestamp', sampleValue: '2026-12-16 14:22' },
     ],
     relatedProcesses: ['Import Stage 6', 'Last-Mile Completion'],
+  },
+  {
+    id: 'doc_cbam',
+    name: 'CBAM Embedded Emissions Declaration',
+    nameVi: 'Tờ khai Phát thải Tích hợp CBAM (EU Carbon Border)',
+    shortCode: 'CBAM',
+    category: 'Green Compliance & Customs',
+    categoryVi: 'Tuân thủ Xanh & Hải quan',
+    issuer: 'Exporter Manufacturer / Accredited Verifier',
+    issuerVi: 'Nhà máy Xuất khẩu / Tổ chức Kiểm toán Carbon',
+    purpose: 'Certifies direct (Scope 1) and indirect (Scope 2) embedded greenhouse gas emissions per tonne of covered export goods (steel, aluminum, cement, etc.) for EU import customs clearance.',
+    purposeVi: 'Chứng nhận lượng khí nhà kính tích hợp trực tiếp (Scope 1) và gián tiếp (Scope 2) trên mỗi tấn hàng thuộc diện điều chỉnh biên giới carbon (thép, nhôm, xi măng...) để thông quan vào EU.',
+    keyFields: [
+      { label: 'CN / HS Code', sampleValue: '7318.15.95 (Steel Fasteners)' },
+      { label: 'Specific Embedded Emissions', sampleValue: '1.42 tCO2e / tonne', editable: true, hint: 'Must be backed by accredited installation audit' },
+      { label: 'Production Route', sampleValue: 'EAF Electric Arc Furnace (85% Scrap)' },
+      { label: 'Verifier Accreditation Ref', sampleValue: 'ISO-14065-EU-2026-991' },
+    ],
+    relatedProcesses: ['Export Compliance', 'EU Import Customs Clearance', 'Carbon Accounting'],
   },
 ];
 

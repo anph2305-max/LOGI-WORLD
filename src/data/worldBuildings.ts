@@ -734,10 +734,16 @@ export function buildRouteSegments(
         mode: 'road',
         vehicle: mode === 'air' ? 'reefer_truck' : 'dry_van_truck',
         waypoints: findRoadWaypoints('airport', toId, currentDistrict),
-        stageLabel: `Airport Release & Delivery to ${toB.shortName}`,
-        stageLabelVi: `Nhận hàng sân bay & giao tới ${toB.shortName}`,
+        stageLabel:
+          toId === 'customs'
+            ? 'Destination Airport Customs Clearance'
+            : `Airport Release & Delivery to ${toB.shortName}`,
+        stageLabelVi:
+          toId === 'customs'
+            ? 'Thông quan Nhập khẩu tại Sân bay đích'
+            : `Nhận hàng sân bay & giao tới ${toB.shortName}`,
         statusOnEnter: toId === 'customs' ? 'Customs Clearance' : 'Released',
-        eventOnEnter: 'CARGO_RELEASED',
+        eventOnEnter: toId === 'customs' ? 'CUSTOMS_SUBMITTED' : 'CARGO_RELEASED',
         durationSec: 3.4,
       });
       continue;
@@ -777,6 +783,47 @@ export function buildRouteSegments(
       stageLabelVi = 'Gom hàng xuất khẩu về Kho';
       statusOnEnter = 'Ready for Pickup';
       eventOnEnter = 'CARGO_PACKED';
+    } else if (fromId === 'rail_terminal' || toId === 'rail_terminal') {
+      segMode = 'rail';
+      vehicle = 'freight_train';
+      durationSec = 4.2;
+      if (toId === 'rail_terminal') {
+        stageLabel = `Intermodal Rail Transfer to ${toB.shortName}`;
+        stageLabelVi = `Vận tải đường sắt tới ${toB.shortName}`;
+        statusOnEnter = 'In Transit';
+        eventOnEnter = 'TRUCK_DISPATCHED';
+      } else if (toId === 'customs') {
+        stageLabel = 'Intermodal Rail Linehaul to Customs Gate';
+        stageLabelVi = 'Tàu hỏa liên vận đưa hàng tới Trạm Hải quan';
+        statusOnEnter = 'Customs Clearance';
+        eventOnEnter = 'CUSTOMS_SUBMITTED';
+        waypoints = offsetPoints(
+          [
+            [-18, 0.2, 5],
+            [-4, 0.2, 5],
+            [2, 0.2, 4],
+          ],
+          currentDistrict
+        );
+      } else if (toId === 'container_yard') {
+        stageLabel = 'Intermodal Rail Linehaul to CY';
+        stageLabelVi = 'Tàu hỏa liên vận chuyển container ra Bãi CY';
+        statusOnEnter = 'At Port';
+        eventOnEnter = 'TRUCK_ARRIVED';
+        waypoints = offsetPoints(
+          [
+            [-18, 0.2, 5],
+            [-4, 0.2, 5],
+            [-4, 0.2, 10],
+          ],
+          currentDistrict
+        );
+      } else {
+        stageLabel = `Intermodal Rail Freight to ${toB.shortName}`;
+        stageLabelVi = `Tàu hỏa liên vận tới ${toB.shortName}`;
+        statusOnEnter = toId === 'seaport' || toId === 'airport' ? 'At Port' : 'In Transit';
+        eventOnEnter = toId === 'seaport' || toId === 'airport' ? 'TRUCK_ARRIVED' : 'TRUCK_DISPATCHED';
+      }
     } else if (toId === 'truck_terminal') {
       vehicle = mode === 'air' ? 'reefer_truck' : 'container_truck';
       stageLabel = 'Container Dispatch via Truck';
@@ -789,38 +836,16 @@ export function buildRouteSegments(
       stageLabelVi = 'Vận chuyển container ra Bãi CY';
       statusOnEnter = 'In Transit';
       eventOnEnter = 'TRUCK_DISPATCHED';
-    } else if (
-      (fromId === 'rail_terminal' && toId === 'container_yard') ||
-      (fromId === 'warehouse' && toId === 'rail_terminal') ||
-      (fromId === 'factory' && toId === 'rail_terminal')
-    ) {
-      if (fromId === 'rail_terminal' && toId === 'container_yard') {
-        segMode = 'rail';
-        vehicle = 'container_train';
-        stageLabel = 'Intermodal Rail Linehaul to CY';
-        stageLabelVi = 'Tàu hỏa liên vận chuyển container ra Bãi CY';
-        statusOnEnter = 'In Transit';
-        eventOnEnter = 'TRUCK_DISPATCHED';
-        durationSec = 4.2;
-        waypoints = offsetPoints(
-          [
-            [-18, 0.2, 5],
-            [-4, 0.2, 5],
-            [-4, 0.2, 10],
-          ],
-          currentDistrict
-        );
-      } else {
-        vehicle = 'container_truck';
-        stageLabel = 'Drayage to Rail Ramp';
-        stageLabelVi = 'Kéo container ra Ga đường sắt';
-        statusOnEnter = 'In Transit';
-        eventOnEnter = 'TRUCK_DISPATCHED';
-      }
     } else if (toId === 'customs') {
       vehicle = mode === 'air' ? 'reefer_truck' : 'container_truck';
-      stageLabel = 'Customs Gate Inspection';
-      stageLabelVi = 'Kiểm tra & thông quan tại Trạm Hải quan';
+      stageLabel =
+        currentDistrict === destDistrict && originDistrict !== destDistrict
+          ? 'Destination Customs Clearance'
+          : 'Export Customs Gate Inspection';
+      stageLabelVi =
+        currentDistrict === destDistrict && originDistrict !== destDistrict
+          ? 'Thông quan Nhập khẩu tại Hải quan đích'
+          : 'Kiểm tra & thông quan tại Hải quan Xuất khẩu';
       statusOnEnter = 'Customs Clearance';
       eventOnEnter = 'CUSTOMS_SUBMITTED';
     } else if (toId === 'container_yard') {
@@ -846,6 +871,16 @@ export function buildRouteSegments(
       stageLabel = 'Last-Mile Store & Customer Delivery';
       stageLabelVi = 'Giao hàng chặng cuối tới Bán lẻ';
       statusOnEnter = 'Out for Delivery';
+      eventOnEnter = 'CARGO_RELEASED';
+    } else if (
+      fromId === 'customs' &&
+      (toId === 'importer' || toId === 'distribution' || toId === 'fulfillment') &&
+      currentDistrict === destDistrict
+    ) {
+      vehicle = mode === 'air' ? 'reefer_truck' : 'container_truck';
+      stageLabel = `Customs Released → Inland Delivery to ${toB.shortName}`;
+      stageLabelVi = `Thông quan xong → Giao hàng về ${toB.shortName}`;
+      statusOnEnter = 'Released';
       eventOnEnter = 'CARGO_RELEASED';
     } else if (fromId === 'importer' || toId === 'distribution' || toId === 'fulfillment') {
       vehicle = 'dry_van_truck';
