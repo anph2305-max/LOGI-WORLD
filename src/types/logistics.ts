@@ -103,6 +103,7 @@ export type SimEventType =
   | 'VESSEL_DEPARTED'
   | 'VESSEL_ARRIVED'
   | 'CARGO_RELEASED'
+  | 'DOCUMENT_ISSUED'
   | 'DELIVERY_COMPLETED';
 
 export type SkillCategory =
@@ -496,6 +497,234 @@ export type CameraPresetId =
   | 'factory'
   | 'warehouse'
   | 'transport';
+
+export type PlayerRoleId =
+  | 'junior_coordinator'
+  | 'export_officer'
+  | 'import_officer'
+  | 'freight_executive'
+  | 'supply_planner'
+  | 'warehouse_coordinator';
+
+export type StakeholderContactId =
+  | 'supervisor'
+  | 'freight_forwarder'
+  | 'buyer'
+  | 'seller'
+  | 'supplier'
+  | 'carrier'
+  | 'customs_broker'
+  | 'warehouse'
+  | 'bank'
+  | 'insurance'
+  | 'system';
+
+export interface PlayerPerformanceMetrics {
+  taskCompletion: number;
+  docAccuracy: number;
+  onTimeRate: number;
+  costAwareness: number;
+  riskManagement: number;
+  communication: number;
+}
+
+export interface PlayerRoleDefinition {
+  id: PlayerRoleId;
+  jobTitle: string;
+  jobTitleVi: string;
+  company: string;
+  department: string;
+  departmentVi: string;
+  supervisorName: string;
+  supervisorTitle: string;
+  supervisorTitleVi: string;
+  experienceLevel: string;
+  experienceLevelVi: string;
+  careerTier: number; // 1..5
+  nextCareerTitle: string;
+  nextCareerTitleVi: string;
+  responsibilities: string[];
+  responsibilitiesVi: string[];
+  focusContacts: StakeholderContactId[];
+}
+
+export interface StakeholderPersona {
+  id: StakeholderContactId;
+  name: string;
+  avatarInitials: string;
+  avatarTone: 'navy' | 'teal' | 'amber' | 'slate' | 'forest';
+  jobTitle: string;
+  jobTitleVi: string;
+  company: string;
+  roleCategory: string;
+  roleCategoryVi: string;
+  experienceYears: number;
+  personality: string[];
+  personalityVi: string[];
+  communicationStyle: string;
+  communicationStyleVi: string;
+  goals: string[];
+  goalsVi: string[];
+  responsibilities: string[];
+  responsibilitiesVi: string[];
+  knownInfo: string[];
+  knownInfoVi: string[];
+  knowledgeLimits: string[];
+  knowledgeLimitsVi: string[];
+  relationshipKey: string;
+  availability: 'online' | 'busy' | 'away';
+  availabilityLabel: string;
+  availabilityLabelVi: string;
+  linkedBuildingId?: BuildingId;
+}
+
+export interface ChatAttachment {
+  id: string;
+  title: string;
+  titleVi?: string;
+  docType: 'PO' | 'Booking' | 'Invoice' | 'PackingList' | 'Phytosanitary' | 'SI' | 'BL' | 'LC' | 'Survey';
+  shipmentId: string;
+  fields: { label: string; value: string }[];
+}
+
+export type WorkplaceActionType =
+  | 'confirm_booking'
+  | 'verify_invoice'
+  | 'prepare_si'
+  | 'submit_vgm'
+  | 'upload_phyto'
+  | 'request_cargo_photos'
+  | 'update_buyer_eta'
+  | 'escalate_supervisor'
+  | 'inspect_3d_node';
+
+export interface WorkplaceResponseOption {
+  id: string;
+  label: string;
+  labelVi: string;
+  messageText: string;
+  messageTextVi: string;
+  quality: 'optimal' | 'acceptable' | 'risky';
+  feedback: string;
+  feedbackVi: string;
+  conceptTag: string;
+  conceptTagVi: string;
+  relationshipDelta: number;
+  metricDeltas?: Partial<PlayerPerformanceMetrics>;
+  completesTaskId?: string;
+  unlocksIntel?: string;
+  unlocksIntelVi?: string;
+  followUpReply: string;
+  followUpReplyVi: string;
+  followUpUrgency?: 'normal' | 'urgent';
+  nextNodeId?: string;
+  actionEffect?: {
+    type: WorkplaceActionType;
+    docId?: string;
+    buildingId?: BuildingId;
+  };
+}
+
+export interface FreeTextEvaluatorRule {
+  requiredKeywords: string[][];
+  minMatchesForOptimal: number;
+  optimalFeedback: string;
+  optimalFeedbackVi: string;
+  partialFeedback: string;
+  partialFeedbackVi: string;
+  weakFeedback: string;
+  weakFeedbackVi: string;
+  missingHints: string[];
+  missingHintsVi: string[];
+  followUpOptimal: string;
+  followUpOptimalVi: string;
+  followUpPartial: string;
+  followUpPartialVi: string;
+  followUpWeak: string;
+  followUpWeakVi: string;
+  completesTaskId?: string;
+  unlocksIntel?: string;
+  unlocksIntelVi?: string;
+}
+
+export interface WorkplaceContextualAction {
+  id: string;
+  label: string;
+  labelVi: string;
+  actionType: WorkplaceActionType;
+  docId?: string;
+  buildingId?: BuildingId;
+  completesTaskId?: string;
+  confirmMessage: string;
+  confirmMessageVi: string;
+  npcReply: string;
+  npcReplyVi: string;
+  unlocksIntel?: string;
+  unlocksIntelVi?: string;
+}
+
+export interface ConversationNode {
+  id: string;
+  contactId: StakeholderContactId;
+  shipmentId: string;
+  promptHint: string;
+  promptHintVi: string;
+  options: WorkplaceResponseOption[];
+  allowFreeText: boolean;
+  freeTextPlaceholder: string;
+  freeTextPlaceholderVi: string;
+  freeTextEvaluator: FreeTextEvaluatorRule;
+  contextualActions?: WorkplaceContextualAction[];
+}
+
+export interface ChatMessage {
+  id: string;
+  contactId: StakeholderContactId;
+  sender: 'npc' | 'player' | 'system';
+  senderName: string;
+  senderRole: string;
+  timestamp: string;
+  text: string;
+  textVi?: string;
+  shipmentId?: string;
+  urgency?: 'normal' | 'urgent' | 'alert';
+  attachment?: ChatAttachment;
+  read: boolean;
+  feedbackNote?: {
+    quality: 'optimal' | 'acceptable' | 'risky';
+    text: string;
+    textVi?: string;
+    conceptTag?: string;
+    conceptTagVi?: string;
+    missingItems?: string[];
+  };
+}
+
+export interface DailyTask {
+  id: string;
+  title: string;
+  titleVi: string;
+  description: string;
+  descriptionVi: string;
+  shipmentId: string;
+  contactId: StakeholderContactId;
+  deadlineLabel: string;
+  deadlineLabelVi: string;
+  priority: 'high' | 'normal';
+  completed: boolean;
+}
+
+export interface ShipmentDeadline {
+  id: string;
+  title: string;
+  titleVi: string;
+  dueLabel: string;
+  dueLabelVi: string;
+  shipmentId: string;
+  ownerContactId: StakeholderContactId;
+  urgency: 'normal' | 'approaching' | 'critical';
+}
+
 
 export interface CameraTelemetry {
   azimuthDeg: number;

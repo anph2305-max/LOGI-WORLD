@@ -5,24 +5,41 @@ import {
   BuildingId,
   CameraPresetId,
   CameraTelemetry,
+  ChatMessage,
   CoffeeMissionChoice,
   ContainerType,
+  DailyTask,
   DistrictSide,
   IncidentOption,
   IncidentScenario,
   IncotermCode,
   LearningHistoryEntry,
   NavSection,
+  PlayerPerformanceMetrics,
+  PlayerRoleId,
   Shipment,
+  ShipmentDeadline,
   SimulationEvent,
   SkillCategory,
+  StakeholderContactId,
   ThemeMode,
   TransportMode,
   VisualizationLayer,
+  WorkplaceContextualAction,
+  WorkplaceResponseOption,
 } from '../types/logistics';
 import { BUILDING_MAP, buildRouteSegments } from '../data/worldBuildings';
 import { TRADE_MISSIONS } from '../data/gameplayData';
 import { COFFEE_MISSION_STEPS } from '../data/coffeeMissionData';
+import {
+  CONTACT_INITIAL_NODES,
+  CONVERSATION_NODES,
+  INITIAL_CONVERSATIONS,
+  INITIAL_DAILY_TASKS,
+  INITIAL_DEADLINES,
+  PLAYER_ROLES,
+  STAKEHOLDER_PERSONAS,
+} from '../data/workplaceCommsData';
 
 export const USER_LEVELS = [
   { level: 1, title: 'Logistics Explorer', minXp: 0 },
@@ -133,13 +150,131 @@ const INITIAL_RELATIONSHIPS: Record<string, number> = {
   'Shipping Line': 72,
   Buyer: 74,
   Seller: 78,
+  Supplier: 77,
   'Customs Broker': 75,
   'Customs Officer': 70,
   'Warehouse Operator': 76,
   'Trucking Company': 73,
   Bank: 72,
   'Insurance Provider': 74,
+  Supervisor: 80,
 };
+
+export interface DiscoveredIntelItem {
+  id: string;
+  text: string;
+  textVi: string;
+  source: string;
+}
+
+const INITIAL_PLAYER_METRICS: PlayerPerformanceMetrics = {
+  taskCompletion: 40,
+  docAccuracy: 78,
+  onTimeRate: 84,
+  costAwareness: 74,
+  riskManagement: 76,
+  communication: 80,
+};
+
+const INITIAL_DISCOVERED_INTEL: DiscoveredIntelItem[] = [
+  {
+    id: 'intel_init_po',
+    text: 'PO #PO-DE-2026-8842: 18,000 kg net / 18,450 kg gross Green Coffee, CIF Hamburg ($54,000), Sight L/C.',
+    textVi: 'PO #PO-DE-2026-8842: 18,000 kg tịnh / 18,450 kg cả bì Cà phê nhân, CIF Hamburg ($54,000), thanh toán L/C.',
+    source: 'Supervisor',
+  },
+];
+
+function cloneInitialConversations(): Record<StakeholderContactId, ChatMessage[]> {
+  const result = {} as Record<StakeholderContactId, ChatMessage[]>;
+  (Object.keys(INITIAL_CONVERSATIONS) as StakeholderContactId[]).forEach((key) => {
+    result[key] = INITIAL_CONVERSATIONS[key].map((m) => ({ ...m }));
+  });
+  return result;
+}
+
+function clampScore(val: number): number {
+  return Math.max(0, Math.min(100, Math.round(val)));
+}
+
+function applyMetricDeltas(
+  current: PlayerPerformanceMetrics,
+  deltas?: Partial<PlayerPerformanceMetrics>
+): PlayerPerformanceMetrics {
+  if (!deltas) return current;
+  return {
+    taskCompletion: clampScore(current.taskCompletion + (deltas.taskCompletion ?? 0)),
+    docAccuracy: clampScore(current.docAccuracy + (deltas.docAccuracy ?? 0)),
+    onTimeRate: clampScore(current.onTimeRate + (deltas.onTimeRate ?? 0)),
+    costAwareness: clampScore(current.costAwareness + (deltas.costAwareness ?? 0)),
+    riskManagement: clampScore(current.riskManagement + (deltas.riskManagement ?? 0)),
+    communication: clampScore(current.communication + (deltas.communication ?? 0)),
+  };
+}
+
+const MILESTONE_STATUSES = new Set<Shipment['status']>([
+  'At Port',
+  'Customs Clearance',
+  'Departed',
+  'Arrived',
+  'Delivered',
+]);
+
+function buildMilestoneSystemMessage(
+  shipmentId: string,
+  status: Shipment['status'],
+  locationId: BuildingId,
+  nextId: BuildingId | null
+): ChatMessage {
+  const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const locName = BUILDING_MAP[locationId]?.name ?? locationId;
+  const nextName = nextId ? BUILDING_MAP[nextId]?.name ?? nextId : 'Destination';
+  const copyByStatus: Partial<Record<Shipment['status'], { en: string; vi: string; urgency: 'normal' | 'alert' }>> = {
+    'At Port': {
+      en: `${shipmentId} gated into ${locName}. Next leg: ${nextName}. Verify VGM & CY documentation status.`,
+      vi: `${shipmentId} đã hạ bãi tại ${locName}. Chặng tiếp theo: ${nextName}. Kiểm tra tình trạng phiếu cân VGM & hạ bãi CY.`,
+      urgency: 'normal',
+    },
+    'Customs Clearance': {
+      en: `${shipmentId} entered Export Customs Clearance at ${locName}. Ensure Commercial Invoice & Phytosanitary are verified.`,
+      vi: `${shipmentId} đang làm thủ tục Thông quan tại ${locName}. Đảm bảo Invoice & Kiểm dịch Thực vật đã được xác thực.`,
+      urgency: 'alert',
+    },
+    Departed: {
+      en: `Vessel departed with ${shipmentId}. Track ocean leg to ${nextName} and prepare L/C presentation documents.`,
+      vi: `Tàu đã khởi hành cùng lô ${shipmentId}. Theo dõi hải trình tới ${nextName} và chuẩn bị xuất trình bộ chứng từ L/C.`,
+      urgency: 'alert',
+    },
+    Arrived: {
+      en: `${shipmentId} arrived at Destination Port (${locName}). Coordinate Arrival Notice & import clearance with Buyer.`,
+      vi: `${shipmentId} đã cập Cảng Đích (${locName}). Phối hợp Thông báo hàng đến & thông quan nhập khẩu với Người mua.`,
+      urgency: 'alert',
+    },
+    Delivered: {
+      en: `${shipmentId} delivered cleanly at ${locName}. Confirm Proof of Delivery (POD) and archive mission files.`,
+      vi: `${shipmentId} đã giao hoàn tất tại ${locName}. Xác nhận biên bản giao hàng (POD) và lưu trữ hồ sơ.`,
+      urgency: 'normal',
+    },
+  };
+  const copy = copyByStatus[status] ?? {
+    en: `${shipmentId} status updated to ${status} at ${locName}.`,
+    vi: `${shipmentId} chuyển trạng thái sang ${status} tại ${locName}.`,
+    urgency: 'normal' as const,
+  };
+  return {
+    id: `msg-sys-${shipmentId}-${status}-${Date.now()}`,
+    contactId: 'system',
+    sender: 'system',
+    senderName: 'LOGI WORLD TMS',
+    senderRole: 'Operations Feed',
+    timestamp: nowStr,
+    shipmentId,
+    urgency: copy.urgency,
+    text: copy.en,
+    textVi: copy.vi,
+    read: false,
+  };
+}
 
 interface CreateCustomShipmentInput {
   title: string;
@@ -241,6 +376,28 @@ interface LogiStoreState {
   adjustStakeholderRelationship: (role: string, delta: number) => void;
   applyIncidentDecision: (incident: IncidentScenario, option: IncidentOption) => void;
 
+  // Phase 1 & 2: Workplace Roleplay & Communication Center
+  playerRoleId: PlayerRoleId;
+  playerMetrics: PlayerPerformanceMetrics;
+  activeContactId: StakeholderContactId;
+  conversations: Record<StakeholderContactId, ChatMessage[]>;
+  activeNodeByContact: Record<StakeholderContactId, string | null>;
+  dailyTasks: DailyTask[];
+  deadlines: ShipmentDeadline[];
+  verifiedDocuments: string[];
+  discoveredIntel: DiscoveredIntelItem[];
+  notifiedMilestones: string[];
+  setPlayerRole: (roleId: PlayerRoleId) => void;
+  selectContact: (contactId: StakeholderContactId) => void;
+  verifyDocument: (docId: string, docTitle: string) => void;
+  sendOptionReply: (contactId: StakeholderContactId, option: WorkplaceResponseOption) => void;
+  sendFreeTextReply: (contactId: StakeholderContactId, text: string) => void;
+  executeWorkplaceAction: (
+    contactId: StakeholderContactId,
+    action: WorkplaceContextualAction
+  ) => void;
+  resetWorkplaceComms: () => void;
+
   // Flow Lab (Incoterms)
   labIncoterm: IncotermCode;
   compareIncoterm: IncotermCode;
@@ -293,7 +450,23 @@ export const useLogiStore = create<LogiStoreState>((set, get) => ({
   },
 
   activeNav: 'world',
-  setActiveNav: (nav) => set({ activeNav: nav }),
+  setActiveNav: (nav) =>
+    set((state) => {
+      if (nav === 'roleplay') {
+        const currentContact = state.activeContactId;
+        return {
+          activeNav: nav,
+          conversations: {
+            ...state.conversations,
+            [currentContact]: state.conversations[currentContact].map((m) => ({
+              ...m,
+              read: true,
+            })),
+          },
+        };
+      }
+      return { activeNav: nav };
+    }),
 
   selectedBuildingId: null,
   selectedDistrict: 'export',
@@ -537,8 +710,28 @@ export const useLogiStore = create<LogiStoreState>((set, get) => ({
         : s
     );
 
+    const milestoneKey = `${active.id}:${nextStatus}`;
+    const shouldPushMilestone =
+      MILESTONE_STATUSES.has(nextStatus) && !state.notifiedMilestones.includes(milestoneKey);
+    const nextConversations = shouldPushMilestone
+      ? {
+          ...state.conversations,
+          system: [
+            ...state.conversations.system,
+            {
+              ...buildMilestoneSystemMessage(active.id, nextStatus, locId, nextDest),
+              read: state.activeNav === 'roleplay' && state.activeContactId === 'system',
+            },
+          ],
+        }
+      : state.conversations;
+
     set({
       shipments: updated,
+      conversations: nextConversations,
+      notifiedMilestones: shouldPushMilestone
+        ? [...state.notifiedMilestones, milestoneKey]
+        : state.notifiedMilestones,
       events: [
         {
           id: `evt-step-${Date.now()}`,
@@ -691,12 +884,34 @@ export const useLogiStore = create<LogiStoreState>((set, get) => ({
         : s
     );
 
-    if (emittedEvent) {
+    const milestoneKey = `${active.id}:${newStatus}`;
+    const shouldPushMilestone =
+      MILESTONE_STATUSES.has(newStatus) && !state.notifiedMilestones.includes(milestoneKey);
+    const nextConversations = shouldPushMilestone
+      ? {
+          ...state.conversations,
+          system: [
+            ...state.conversations.system,
+            {
+              ...buildMilestoneSystemMessage(active.id, newStatus, newCurrentLoc, newNextDest),
+              read: state.activeNav === 'roleplay' && state.activeContactId === 'system',
+            },
+          ],
+        }
+      : state.conversations;
+
+    if (emittedEvent || shouldPushMilestone) {
       set({
         shipments: updated,
-        events: [emittedEvent, ...state.events.slice(0, 24)],
+        conversations: nextConversations,
+        notifiedMilestones: shouldPushMilestone
+          ? [...state.notifiedMilestones, milestoneKey]
+          : state.notifiedMilestones,
+        events: emittedEvent
+          ? [emittedEvent, ...state.events.slice(0, 24)]
+          : state.events,
         notifications:
-          newStatus === 'Delivered'
+          newStatus === 'Delivered' && emittedEvent
             ? [
                 {
                   id: `notif-${Date.now()}`,
@@ -1185,6 +1400,556 @@ export const useLogiStore = create<LogiStoreState>((set, get) => ({
           ...state.events.slice(0, 24),
         ],
       };
+    }),
+
+  // Phase 1 & 2: Workplace Roleplay & Communication Center
+  playerRoleId: 'junior_coordinator',
+  playerMetrics: { ...INITIAL_PLAYER_METRICS },
+  activeContactId: 'supervisor',
+  conversations: cloneInitialConversations(),
+  activeNodeByContact: { ...CONTACT_INITIAL_NODES },
+  dailyTasks: INITIAL_DAILY_TASKS.map((t) => ({ ...t })),
+  deadlines: INITIAL_DEADLINES.map((d) => ({ ...d })),
+  verifiedDocuments: [],
+  discoveredIntel: [...INITIAL_DISCOVERED_INTEL],
+  notifiedMilestones: [],
+
+  setPlayerRole: (roleId) =>
+    set((state) => {
+      const roleDef = PLAYER_ROLES[roleId];
+      if (!roleDef) return state;
+      const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const sysMsg: ChatMessage = {
+        id: `msg-sys-role-${Date.now()}`,
+        contactId: 'system',
+        sender: 'system',
+        senderName: 'LOGI WORLD TMS',
+        senderRole: 'HR & Desk Assignment',
+        timestamp: nowStr,
+        shipmentId: state.activeShipmentId,
+        urgency: 'normal',
+        text: `Role updated to ${roleDef.jobTitle} (${roleDef.company}). Focus contacts highlighted in workspace.`,
+        textVi: `Đã chuyển vai trò sang ${roleDef.jobTitleVi} (${roleDef.company}). Các đối tác trọng tâm đã được cập nhật.`,
+        read: state.activeNav === 'roleplay' && state.activeContactId === 'system',
+      };
+      return {
+        playerRoleId: roleId,
+        conversations: {
+          ...state.conversations,
+          system: [...state.conversations.system, sysMsg],
+        },
+      };
+    }),
+
+  selectContact: (contactId) =>
+    set((state) => ({
+      activeContactId: contactId,
+      conversations: {
+        ...state.conversations,
+        [contactId]: state.conversations[contactId].map((m) => ({ ...m, read: true })),
+      },
+    })),
+
+  verifyDocument: (docId, docTitle) => {
+    const state = get();
+    if (state.verifiedDocuments.includes(docId)) return;
+    const nextVerified = [...state.verifiedDocuments, docId];
+    const intelId = `intel_doc_${docId}`;
+    const hasIntel = state.discoveredIntel.some((i) => i.id === intelId);
+    const nextIntel = hasIntel
+      ? state.discoveredIntel
+      : [
+          ...state.discoveredIntel,
+          {
+            id: intelId,
+            text: `Verified document: ${docTitle}`,
+            textVi: `Đã kiểm tra & xác thực chứng từ: ${docTitle}`,
+            source: 'Document Inspector',
+          },
+        ];
+
+    set({
+      verifiedDocuments: nextVerified,
+      discoveredIntel: nextIntel,
+      playerMetrics: applyMetricDeltas(state.playerMetrics, { docAccuracy: 4 }),
+      events: [
+        {
+          id: `evt-doc-${Date.now()}`,
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          shipmentId: state.activeShipmentId,
+          type: 'DOCUMENT_ISSUED',
+          locationId: 'freight_forwarder',
+          message:
+            state.language === 'vi'
+              ? `Đã kiểm tra và lưu trữ chứng từ: ${docTitle}.`
+              : `Verified and archived trade document: ${docTitle}.`,
+        },
+        ...state.events.slice(0, 24),
+      ],
+    });
+
+    get().awardLearningProgress(
+      `doc_verify_${docId}`,
+      25,
+      'Documentation',
+      state.language === 'vi'
+        ? `Kiểm tra & xác thực chứng từ ${docTitle}`
+        : `Verified trade document ${docTitle}`
+    );
+  },
+
+  sendOptionReply: (contactId, option) => {
+    const state = get();
+    const persona = STAKEHOLDER_PERSONAS[contactId];
+    const playerRole = PLAYER_ROLES[state.playerRoleId];
+    const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const playerTitle = state.language === 'vi' ? playerRole.jobTitleVi : playerRole.jobTitle;
+
+    const playerMsg: ChatMessage = {
+      id: `msg-pl-${Date.now()}`,
+      contactId,
+      sender: 'player',
+      senderName: playerTitle,
+      senderRole: playerRole.company,
+      timestamp: nowStr,
+      shipmentId: state.activeShipmentId,
+      text: option.messageText,
+      textVi: option.messageTextVi,
+      read: true,
+      feedbackNote: {
+        quality: option.quality,
+        text: option.feedback,
+        textVi: option.feedbackVi,
+        conceptTag: option.conceptTag,
+        conceptTagVi: option.conceptTagVi,
+      },
+    };
+
+    const npcMsg: ChatMessage = {
+      id: `msg-npc-${Date.now() + 1}`,
+      contactId,
+      sender: 'npc',
+      senderName: persona.name,
+      senderRole: `${persona.jobTitle} · ${persona.company}`,
+      timestamp: nowStr,
+      shipmentId: state.activeShipmentId,
+      urgency: option.followUpUrgency ?? 'normal',
+      text: option.followUpReply,
+      textVi: option.followUpReplyVi,
+      read: state.activeNav === 'roleplay' && state.activeContactId === contactId,
+    };
+
+    const nextTasks =
+      option.completesTaskId && option.quality !== 'risky'
+        ? state.dailyTasks.map((t) =>
+            t.id === option.completesTaskId ? { ...t, completed: true } : t
+          )
+        : state.dailyTasks;
+
+    const completedCount = nextTasks.filter((t) => t.completed).length;
+    const taskPct = Math.round((completedCount / Math.max(1, nextTasks.length)) * 100);
+
+    const nextMetrics = applyMetricDeltas(state.playerMetrics, option.metricDeltas);
+    nextMetrics.taskCompletion = Math.max(nextMetrics.taskCompletion, taskPct);
+
+    const nextRel = clampScore(
+      (state.stakeholderRelationships[persona.relationshipKey] ?? 75) + option.relationshipDelta
+    );
+
+    const nextIntel =
+      option.unlocksIntel && !state.discoveredIntel.some((i) => i.text === option.unlocksIntel)
+        ? [
+            ...state.discoveredIntel,
+            {
+              id: `intel-${Date.now()}`,
+              text: option.unlocksIntel,
+              textVi: option.unlocksIntelVi ?? option.unlocksIntel,
+              source: persona.name,
+            },
+          ]
+        : state.discoveredIntel;
+
+    const nextVerifiedDocs =
+      option.actionEffect?.docId && !state.verifiedDocuments.includes(option.actionEffect.docId)
+        ? [...state.verifiedDocuments, option.actionEffect.docId]
+        : state.verifiedDocuments;
+
+    const nextNodeId = option.nextNodeId
+      ? option.nextNodeId
+      : option.quality === 'optimal'
+      ? null
+      : state.activeNodeByContact[contactId];
+
+    set({
+      conversations: {
+        ...state.conversations,
+        [contactId]: [...state.conversations[contactId], playerMsg, npcMsg],
+      },
+      activeNodeByContact: {
+        ...state.activeNodeByContact,
+        [contactId]: nextNodeId,
+      },
+      dailyTasks: nextTasks,
+      playerMetrics: nextMetrics,
+      stakeholderRelationships: {
+        ...state.stakeholderRelationships,
+        [persona.relationshipKey]: nextRel,
+      },
+      discoveredIntel: nextIntel,
+      verifiedDocuments: nextVerifiedDocs,
+      events: [
+        {
+          id: `evt-wp-${Date.now()}`,
+          timestamp: nowStr,
+          shipmentId: state.activeShipmentId,
+          type: 'BOOKING_CONFIRMED',
+          locationId: persona.linkedBuildingId ?? 'freight_forwarder',
+          message:
+            state.language === 'vi'
+              ? `${persona.name}: ${option.labelVi}`
+              : `${persona.name}: ${option.label}`,
+        },
+        ...state.events.slice(0, 24),
+      ],
+    });
+
+    if (option.quality === 'optimal') {
+      get().awardLearningProgress(
+        `wp_opt_${contactId}_${option.id}`,
+        45,
+        'Documentation',
+        state.language === 'vi'
+          ? `Phối hợp chuẩn nghiệp vụ với ${persona.name} (${persona.company})`
+          : `Coordinated operational handover with ${persona.name} (${persona.company})`
+      );
+    }
+  },
+
+  sendFreeTextReply: (contactId, rawText) => {
+    const trimmed = rawText.trim();
+    if (!trimmed) return;
+    const state = get();
+    const persona = STAKEHOLDER_PERSONAS[contactId];
+    const playerRole = PLAYER_ROLES[state.playerRoleId];
+    const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const playerTitle = state.language === 'vi' ? playerRole.jobTitleVi : playerRole.jobTitle;
+    const activeNodeId = state.activeNodeByContact[contactId];
+    const node = activeNodeId ? CONVERSATION_NODES[activeNodeId] : undefined;
+
+    if (!node || !node.freeTextEvaluator) {
+      const playerMsg: ChatMessage = {
+        id: `msg-pl-free-${Date.now()}`,
+        contactId,
+        sender: 'player',
+        senderName: playerTitle,
+        senderRole: playerRole.company,
+        timestamp: nowStr,
+        shipmentId: state.activeShipmentId,
+        text: trimmed,
+        textVi: trimmed,
+        read: true,
+      };
+      const firstKnownEn = persona.knownInfo[0] ?? 'Current operational specs remain on track.';
+      const firstKnownVi =
+        persona.knownInfoVi[0] ?? 'Các thông số vận hành hiện tại vẫn đang đi đúng tiến độ.';
+      const npcMsg: ChatMessage = {
+        id: `msg-npc-free-${Date.now() + 1}`,
+        contactId,
+        sender: 'npc',
+        senderName: persona.name,
+        senderRole: `${persona.jobTitle} · ${persona.company}`,
+        timestamp: nowStr,
+        shipmentId: state.activeShipmentId,
+        text: `Noted on ${state.activeShipmentId}. From my side (${persona.company}): ${firstKnownEn}`,
+        textVi: `Đã ghi nhận cho lô ${state.activeShipmentId}. Phía ${persona.company} cập nhật: ${firstKnownVi}`,
+        read: state.activeNav === 'roleplay' && state.activeContactId === contactId,
+      };
+      set({
+        conversations: {
+          ...state.conversations,
+          [contactId]: [...state.conversations[contactId], playerMsg, npcMsg],
+        },
+        playerMetrics: applyMetricDeltas(state.playerMetrics, { communication: 1 }),
+      });
+      return;
+    }
+
+    const rule = node.freeTextEvaluator;
+    const lower = trimmed.toLowerCase();
+    const matchedGroups = rule.requiredKeywords.map((group) =>
+      group.some((kw) => lower.includes(kw.toLowerCase()))
+    );
+    const hitCount = matchedGroups.filter(Boolean).length;
+
+    const quality: 'optimal' | 'acceptable' | 'risky' =
+      hitCount >= rule.minMatchesForOptimal
+        ? 'optimal'
+        : hitCount >= 1
+        ? 'acceptable'
+        : 'risky';
+
+    const missingEn = rule.missingHints.filter((_, idx) => !matchedGroups[idx]);
+    const missingVi = rule.missingHintsVi.filter((_, idx) => !matchedGroups[idx]);
+
+    const fbEn =
+      quality === 'optimal'
+        ? rule.optimalFeedback
+        : quality === 'acceptable'
+        ? rule.partialFeedback
+        : rule.weakFeedback;
+    const fbVi =
+      quality === 'optimal'
+        ? rule.optimalFeedbackVi
+        : quality === 'acceptable'
+        ? rule.partialFeedbackVi
+        : rule.weakFeedbackVi;
+    const npcEn =
+      quality === 'optimal'
+        ? rule.followUpOptimal
+        : quality === 'acceptable'
+        ? rule.followUpPartial
+        : rule.followUpWeak;
+    const npcVi =
+      quality === 'optimal'
+        ? rule.followUpOptimalVi
+        : quality === 'acceptable'
+        ? rule.followUpPartialVi
+        : rule.followUpWeakVi;
+
+    const playerMsg: ChatMessage = {
+      id: `msg-pl-free-${Date.now()}`,
+      contactId,
+      sender: 'player',
+      senderName: playerTitle,
+      senderRole: playerRole.company,
+      timestamp: nowStr,
+      shipmentId: state.activeShipmentId,
+      text: trimmed,
+      textVi: trimmed,
+      read: true,
+      feedbackNote: {
+        quality,
+        text: fbEn,
+        textVi: fbVi,
+        conceptTag: 'Operational Communication Check',
+        conceptTagVi: 'Đánh giá Tin nhắn Nghiệp vụ',
+        missingItems: state.language === 'vi' ? missingVi : missingEn,
+      },
+    };
+
+    const npcMsg: ChatMessage = {
+      id: `msg-npc-free-${Date.now() + 1}`,
+      contactId,
+      sender: 'npc',
+      senderName: persona.name,
+      senderRole: `${persona.jobTitle} · ${persona.company}`,
+      timestamp: nowStr,
+      shipmentId: state.activeShipmentId,
+      text: npcEn,
+      textVi: npcVi,
+      read: state.activeNav === 'roleplay' && state.activeContactId === contactId,
+    };
+
+    const nextTasks =
+      quality === 'optimal' && rule.completesTaskId
+        ? state.dailyTasks.map((t) =>
+            t.id === rule.completesTaskId ? { ...t, completed: true } : t
+          )
+        : state.dailyTasks;
+
+    const completedCount = nextTasks.filter((t) => t.completed).length;
+    const taskPct = Math.round((completedCount / Math.max(1, nextTasks.length)) * 100);
+
+    const nextMetrics = applyMetricDeltas(
+      state.playerMetrics,
+      quality === 'optimal'
+        ? { communication: 5, docAccuracy: 4 }
+        : quality === 'acceptable'
+        ? { communication: 2 }
+        : { communication: -2 }
+    );
+    nextMetrics.taskCompletion = Math.max(nextMetrics.taskCompletion, taskPct);
+
+    const nextRel = clampScore(
+      (state.stakeholderRelationships[persona.relationshipKey] ?? 75) +
+        (quality === 'optimal' ? 8 : quality === 'acceptable' ? 2 : -4)
+    );
+
+    const nextIntel =
+      quality === 'optimal' &&
+      rule.unlocksIntel &&
+      !state.discoveredIntel.some((i) => i.text === rule.unlocksIntel)
+        ? [
+            ...state.discoveredIntel,
+            {
+              id: `intel-free-${Date.now()}`,
+              text: rule.unlocksIntel,
+              textVi: rule.unlocksIntelVi ?? rule.unlocksIntel,
+              source: persona.name,
+            },
+          ]
+        : state.discoveredIntel;
+
+    set({
+      conversations: {
+        ...state.conversations,
+        [contactId]: [...state.conversations[contactId], playerMsg, npcMsg],
+      },
+      activeNodeByContact: {
+        ...state.activeNodeByContact,
+        [contactId]: quality === 'optimal' ? null : activeNodeId ?? null,
+      },
+      dailyTasks: nextTasks,
+      playerMetrics: nextMetrics,
+      stakeholderRelationships: {
+        ...state.stakeholderRelationships,
+        [persona.relationshipKey]: nextRel,
+      },
+      discoveredIntel: nextIntel,
+    });
+
+    if (quality === 'optimal') {
+      get().awardLearningProgress(
+        `wp_free_${contactId}_${activeNodeId}`,
+        50,
+        'Documentation',
+        state.language === 'vi'
+          ? `Soạn phản hồi nghiệp vụ đạt chuẩn cho ${persona.name}`
+          : `Sent complete operational update to ${persona.name}`
+      );
+    }
+  },
+
+  executeWorkplaceAction: (contactId, action) => {
+    const state = get();
+    const persona = STAKEHOLDER_PERSONAS[contactId];
+    const playerRole = PLAYER_ROLES[state.playerRoleId];
+    const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const playerTitle = state.language === 'vi' ? playerRole.jobTitleVi : playerRole.jobTitle;
+
+    if (action.actionType === 'inspect_3d_node' && action.buildingId) {
+      get().selectBuilding(action.buildingId, true, true, 'export');
+      set({ activeNav: 'world' });
+      return;
+    }
+
+    const playerMsg: ChatMessage = {
+      id: `msg-pl-act-${Date.now()}`,
+      contactId,
+      sender: 'player',
+      senderName: playerTitle,
+      senderRole: playerRole.company,
+      timestamp: nowStr,
+      shipmentId: state.activeShipmentId,
+      text: action.confirmMessage,
+      textVi: action.confirmMessageVi,
+      read: true,
+      feedbackNote: {
+        quality: 'optimal',
+        text: 'Operational action logged and synchronized with shipment record.',
+        textVi: 'Thao tác nghiệp vụ đã được ghi nhận và đồng bộ lên hồ sơ lô hàng.',
+        conceptTag: 'Action Execution',
+        conceptTagVi: 'Thực thi Nghiệp vụ',
+      },
+    };
+
+    const npcMsg: ChatMessage = {
+      id: `msg-npc-act-${Date.now() + 1}`,
+      contactId,
+      sender: 'npc',
+      senderName: persona.name,
+      senderRole: `${persona.jobTitle} · ${persona.company}`,
+      timestamp: nowStr,
+      shipmentId: state.activeShipmentId,
+      text: action.npcReply,
+      textVi: action.npcReplyVi,
+      read: state.activeNav === 'roleplay' && state.activeContactId === contactId,
+    };
+
+    const nextTasks = action.completesTaskId
+      ? state.dailyTasks.map((t) =>
+          t.id === action.completesTaskId ? { ...t, completed: true } : t
+        )
+      : state.dailyTasks;
+
+    const completedCount = nextTasks.filter((t) => t.completed).length;
+    const taskPct = Math.round((completedCount / Math.max(1, nextTasks.length)) * 100);
+
+    const nextMetrics = applyMetricDeltas(state.playerMetrics, {
+      docAccuracy: 4,
+      communication: 3,
+    });
+    nextMetrics.taskCompletion = Math.max(nextMetrics.taskCompletion, taskPct);
+
+    const nextVerifiedDocs =
+      action.docId && !state.verifiedDocuments.includes(action.docId)
+        ? [...state.verifiedDocuments, action.docId]
+        : state.verifiedDocuments;
+
+    const nextIntel =
+      action.unlocksIntel && !state.discoveredIntel.some((i) => i.text === action.unlocksIntel)
+        ? [
+            ...state.discoveredIntel,
+            {
+              id: `intel-act-${Date.now()}`,
+              text: action.unlocksIntel,
+              textVi: action.unlocksIntelVi ?? action.unlocksIntel,
+              source: persona.name,
+            },
+          ]
+        : state.discoveredIntel;
+
+    set({
+      conversations: {
+        ...state.conversations,
+        [contactId]: [...state.conversations[contactId], playerMsg, npcMsg],
+      },
+      activeNodeByContact: {
+        ...state.activeNodeByContact,
+        [contactId]: null,
+      },
+      dailyTasks: nextTasks,
+      playerMetrics: nextMetrics,
+      verifiedDocuments: nextVerifiedDocs,
+      discoveredIntel: nextIntel,
+      stakeholderRelationships: {
+        ...state.stakeholderRelationships,
+        [persona.relationshipKey]: clampScore(
+          (state.stakeholderRelationships[persona.relationshipKey] ?? 75) + 7
+        ),
+      },
+      events: [
+        {
+          id: `evt-act-${Date.now()}`,
+          timestamp: nowStr,
+          shipmentId: state.activeShipmentId,
+          type: 'DOCUMENT_ISSUED',
+          locationId: persona.linkedBuildingId ?? 'freight_forwarder',
+          message: state.language === 'vi' ? action.labelVi : action.label,
+        },
+        ...state.events.slice(0, 24),
+      ],
+    });
+
+    get().awardLearningProgress(
+      `wp_act_${action.id}`,
+      40,
+      'Documentation',
+      state.language === 'vi' ? action.labelVi : action.label
+    );
+  },
+
+  resetWorkplaceComms: () =>
+    set({
+      conversations: cloneInitialConversations(),
+      activeNodeByContact: { ...CONTACT_INITIAL_NODES },
+      dailyTasks: INITIAL_DAILY_TASKS.map((t) => ({ ...t })),
+      deadlines: INITIAL_DEADLINES.map((d) => ({ ...d })),
+      verifiedDocuments: [],
+      discoveredIntel: [...INITIAL_DISCOVERED_INTEL],
+      playerMetrics: { ...INITIAL_PLAYER_METRICS },
+      notifiedMilestones: [],
+      activeContactId: 'supervisor',
     }),
 
   labIncoterm: 'FOB',

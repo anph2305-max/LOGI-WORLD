@@ -38,6 +38,7 @@ export const TopBar: React.FC = () => {
   const openKnowledgeTopic = useLogiStore((s) => s.openKnowledgeTopic);
   const notifications = useLogiStore((s) => s.notifications);
   const markNotificationsRead = useLogiStore((s) => s.markNotificationsRead);
+  const conversations = useLogiStore((s) => s.conversations);
   const xp = useLogiStore((s) => s.xp);
   const themeMode = useLogiStore((s) => s.themeMode);
   const setThemeMode = useLogiStore((s) => s.setThemeMode);
@@ -49,6 +50,14 @@ export const TopBar: React.FC = () => {
   const [notifOpen, setNotifOpen] = useState(false);
 
   const unreadCount = notifications.filter((n) => !n.read).length;
+  const unreadCommsCount = useMemo(
+    () =>
+      Object.values(conversations).reduce(
+        (sum, list) => sum + list.filter((m) => !m.read).length,
+        0
+      ),
+    [conversations]
+  );
   const { current: levelInfo } = getLevelForXp(xp);
   const displayLevelTitle =
     language === 'vi'
@@ -114,17 +123,23 @@ export const TopBar: React.FC = () => {
         >
           {NAV_IDS.map((id) => {
             const active = activeNav === id;
+            const showCommsBadge = id === 'roleplay' && unreadCommsCount > 0;
             return (
               <button
                 key={id}
                 onClick={() => setActiveNav(id)}
-                className={`relative px-2.5 lg:px-3 py-1.5 text-xs lg:text-[13px] font-medium whitespace-nowrap shrink-0 rounded-md transition-colors ${
+                className={`relative flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 text-xs lg:text-[13px] font-medium whitespace-nowrap shrink-0 rounded-md transition-colors ${
                   active
                     ? 'bg-[#168A8A]/12 text-[#168A8A] dark:text-[#4AD1D1] font-semibold'
                     : 'lw-muted hover:text-[var(--text-primary)] hover:bg-[var(--bg-secondary)]'
                 }`}
               >
-                {t.nav[id]}
+                <span>{t.nav[id]}</span>
+                {showCommsBadge && (
+                  <span className="min-w-[16px] h-4 px-1 rounded-full bg-[#E99A43] text-[#17232E] text-[10px] font-mono font-bold tabular-nums flex items-center justify-center">
+                    {unreadCommsCount}
+                  </span>
+                )}
                 {active && (
                   <span className="absolute bottom-0 left-2 right-2 h-0.5 bg-[#168A8A] rounded-full" />
                 )}
