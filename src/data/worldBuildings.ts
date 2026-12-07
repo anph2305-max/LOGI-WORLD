@@ -401,6 +401,7 @@ type RoadNodeId =
   | 'r_cy'
   | 'r_port_j'
   | 'r_port'
+  | 'r_imp_j'
   | 'r_ret'
   | 'r_imp';
 
@@ -427,6 +428,7 @@ const ROAD_COORDS: Record<RoadNodeId, [number, number, number]> = {
   r_cy: [-4, 0.22, 10],
   r_port_j: [2, 0.22, 10],
   r_port: [2, 0.22, 12],
+  r_imp_j: [22, 0.22, 10],
   r_ret: [22, 0.22, -9],
   r_imp: [22, 0.22, 12],
 };
@@ -452,10 +454,11 @@ const ROAD_EDGES: Record<RoadNodeId, RoadNodeId[]> = {
   r_ins: ['r_cus', 'r_e_t'],
   r_cy_w: ['r_w_c', 'r_cy'],
   r_cy: ['r_cy_w', 'r_port_j'],
-  r_port_j: ['r_cy', 'r_cus', 'r_port'],
+  r_port_j: ['r_cy', 'r_cus', 'r_port', 'r_imp_j'],
   r_port: ['r_port_j'],
+  r_imp_j: ['r_port_j', 'r_imp'],
   r_ret: ['r_pen_n', 'r_imp'],
-  r_imp: ['r_ret'],
+  r_imp: ['r_imp_j', 'r_ret'],
 };
 
 const BUILDING_ROAD_ENTRY: Record<
@@ -518,6 +521,9 @@ function findRoadWaypoints(
       break;
     }
     for (const next of ROAD_EDGES[tail]) {
+      if (next === 'r_ret' && fromId !== 'retail' && toId !== 'retail') {
+        continue;
+      }
       if (!visited.has(next)) {
         visited.add(next);
         queue.push([...curr, next]);

@@ -93,7 +93,11 @@ function samplePolyline(
       _vA.set(pts[i][0], pts[i][1], pts[i][2]);
       _vB.set(pts[i + 1][0], pts[i + 1][1], pts[i + 1][2]);
       outPos.copy(_vA).lerp(_vB, localT);
-      outTan.copy(_vB).sub(_vA).normalize();
+      if (_vB.distanceToSquared(_vA) > 1e-6) {
+        outTan.copy(_vB).sub(_vA).normalize();
+      } else {
+        outTan.set(0, 0, 1);
+      }
       return;
     }
     targetDist -= len;
@@ -350,7 +354,7 @@ export const LogiWorldCanvas: React.FC = () => {
       [-16, -16], [-8, -16], [2, -16], [13, -16],
       [-16, -8], [-8, -8], [2, -8], [13, -8],
       [-16, -2], [-8, -2], [2, -2], [13, -2],
-      [-8, 4], [2, 4], [-8, 10], [2, 10],
+      [-8, 4], [2, 4], [-8, 10], [2, 10], [22, 10],
     ];
 
     const treeCoords: [number, number][] = [
@@ -494,7 +498,7 @@ export const LogiWorldCanvas: React.FC = () => {
       addRoad(-25, -8, 14, -8, 1.55);
       addRoad(-18, -2, 18, -2, 1.65);
       addRoad(-18, 4, 18, 4, 1.65);
-      addRoad(-8, 10, 10, 10, 1.65);
+      addRoad(-8, 10, 22, 10, 1.65);
       addRoad(-16, -16, -16, 5, 1.55);
       addRoad(-8, -16, -8, 10, 1.65);
       addRoad(2, -16, 2, 12, 1.65);
@@ -1159,13 +1163,15 @@ export const LogiWorldCanvas: React.FC = () => {
 
         samplePolyline(ambientLoop, ambT, _vPos, _vTan);
         dist.ambientTruck.position.copy(_vPos);
-        _vLook.copy(_vPos).add(_vTan);
-        dist.ambientTruck.lookAt(_vLook);
+        if (Math.hypot(_vTan.x, _vTan.z) > 0.0001) {
+          dist.ambientTruck.rotation.y = Math.atan2(_vTan.x, _vTan.z);
+        }
 
         samplePolyline(railLoop, railT, _vPos, _vTan);
         dist.ambientTrain.position.copy(_vPos);
-        _vLook.copy(_vPos).add(_vTan);
-        dist.ambientTrain.lookAt(_vLook);
+        if (Math.hypot(_vTan.x, _vTan.z) > 0.0001) {
+          dist.ambientTrain.rotation.y = Math.atan2(_vTan.x, _vTan.z);
+        }
       }
 
       // Active shipment vehicle & real maritime vessel positioning
@@ -1201,9 +1207,7 @@ export const LogiWorldCanvas: React.FC = () => {
         }
 
         activeVeh.position.copy(_vPos);
-        if (st.isPlaying || isJumpOrReset) {
-          dampYaw(activeVeh, _vTan.x, _vTan.z, 7.2, delta, isJumpOrReset);
-        }
+        dampYaw(activeVeh, _vTan.x, _vTan.z, 22, delta, isJumpOrReset);
         activeVeh.visible = true;
 
         // Keep real container_ship docked at Origin Port prior to loading, or parked at Destination Port after unloading

@@ -444,7 +444,7 @@ export const WorldView: React.FC = () => {
               >
                 <span className="flex items-center gap-1.5 min-w-0 leading-snug">
                   <Leaf className="w-3.5 h-3.5 shrink-0 text-[#3E9B63] dark:text-[#6EE7A8]" />
-                  <span>{greenMode ? t.world.greenModeLabel : t.world.tradModeLabel}</span>
+                  <span>{t.world.greenModeLabel}</span>
                 </span>
                 <span
                   className={`font-mono text-[10px] px-1.5 py-0.5 rounded shrink-0 ${

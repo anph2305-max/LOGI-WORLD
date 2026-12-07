@@ -162,6 +162,10 @@ function addWheelWithHub(
   group.add(hub);
 }
 
+/**
+ * All vehicle meshes are constructed with their front/nose facing local +Z
+ * and right side facing -X/+X, matching `rotation.y = Math.atan2(dirX, dirZ)`.
+ */
 export function createVehicleMesh(
   type: VehicleType,
   mats: WorldMaterials,

@@ -129,9 +129,9 @@ export const TRADE_MISSIONS: TradeMission[] = [
     titleVi: 'Chiến dịch 03: Chuỗi Liên vận Đường sắt & E-Commerce (DDP)',
     difficulty: 'Advanced',
     description:
-      'Orchestrate high-volume consumer electronics via Intermodal Rail, Export Customs, Seaport, Seller-cleared Import Customs, Distribution Center, and Fulfillment Hub straight to Retail under DDP.',
+      'Orchestrate high-volume consumer electronics via Intermodal Rail, Export Customs, Seaport, Seller-cleared Import Customs, Importer Hub, Distribution Center, and Fulfillment Hub straight to Retail under DDP.',
     descriptionVi:
-      'Điều phối thiết bị điện tử số lượng lớn qua Đường sắt liên vận, Hải quan xuất, Cảng biển, Hải quan nhập (do Người bán thông quan theo DDP), Trung tâm Phân phối và Kho E-Commerce tới Bán lẻ.',
+      'Điều phối thiết bị điện tử số lượng lớn qua Đường sắt liên vận, Hải quan xuất, Cảng biển, Hải quan nhập (do Người bán thông quan theo DDP), Nhà nhập khẩu, Trung tâm Phân phối và Kho E-Commerce tới Bán lẻ.',
     learningFocus: [
       'Low-carbon intermodal rail transfer efficiency',
       'DDP full landed-cost & seller import customs clearance obligation',
@@ -171,6 +171,7 @@ export const TRADE_MISSIONS: TradeMission[] = [
         'customs',
         'seaport',
         'customs',
+        'importer',
         'distribution',
         'fulfillment',
         'retail',
